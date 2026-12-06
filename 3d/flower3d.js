@@ -263,6 +263,7 @@ function buildFlower(P) {
     // 국화형(꽃잎 100장 넘게): 같은 그림을 쓰는 꽃잎끼리 한 그물로 묶어 그린다 — 그리는 횟수를 수백 번에서 몇 번으로(휴대폰에서 매끄럽게)
     if (MERGE) { const bk = T; if (!bands.has(bk)) bands.set(bk, { T, mat, items: [] }); bands.get(bk).items.push(m); continue; }
     group.add(m);
+    if (FR) { mat.side = THREE.DoubleSide; continue; }   // 카네이션형: 등도 앞면과 같은 그림·같은 밝기로 — 곧게 선 속꽃잎 등이 얼룩덜룩 어둡게 보이지 않게
     // 바깥면(등): 같은 모양에 무늬 없는 바탕빛만
     const back = new THREE.Mesh(geo, new MAT({ ...FUZZ, map: T.plain, alphaTest: 0.45, side: FRONT_IN ? THREE.BackSide : THREE.FrontSide, roughness: 0.7, metalness: 0, emissive: 0xffffff, emissiveMap: T.plain, emissiveIntensity: SHEER ? 0.42 : 0.3, transparent: true, opacity: SHEER ? 0.93 : 0.97, ...(SHEER ? { roughness: 0.85 } : {}) }));
     back.receiveShadow = true; group.add(back);
