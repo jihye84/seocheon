@@ -412,7 +412,7 @@ function buildFlower(P) {
   });
 
   /* 꽃심: 앱의 꽃심 그림을 언덕(돔)에 입히고, 그 그림의 밝기로 오톨도톨한 결을 낸다 */
-  const center = new THREE.Group(); group.add(center); let skirt = null, spill = null;
+  const center = new THREE.Group(); group.add(center); let skirt = null, spill = null; const cinfo = {};
   const E = P.cR * 1.5, cc = document.createElement('canvas'); cc.width = cc.height = 512;
   { const g = cc.getContext('2d'); g.translate(256, 256); g.scale(256 / E, 256 / E); g.scale(1 / PX, 1 / PX); drawCenterOnly(g, P, PX, { g: 1, px: PX }); }
   const cTex = canvasTex(cc), bump = freeAfterUpload(new THREE.CanvasTexture(cc));
@@ -516,7 +516,7 @@ function buildFlower(P) {
       for (let it = 0; it < 3; it++) for (let q = 1; q < 40; q++) rCap[q] = Math.min(rCap[q], (rCap[q - 1] + rCap[q] + rCap[q + 1]) / 3);
       const capAt = zn => { const f = Math.max(0, Math.min(39.999, zn * 40)), q = Math.floor(f); return lerp(rCap[q], rCap[q + 1], f - q); };
       const rAt = zn => Math.max(0.004, Math.min(budShape(zn) * sc * lerp(1, pinch, sstep(0.4, 0.75, zn)), capAt(zn)));
-      const pts = []; for (let q = 0; q <= 24; q++) { const zn = q / 24; pts.push(new THREE.Vector2(Math.max(0.0005, rAt(zn) * 0.97), z0 + zn * H)); }
+      const pts = []; cinfo.budTop = 0; for (let q = 0; q <= 24; q++) { const zn = q / 24; cinfo.budTop = Math.max(cinfo.budTop, rAt(zn)); pts.push(new THREE.Vector2(Math.max(0.0005, rAt(zn) * 0.97), z0 + zn * H)); }
       const lg = new THREE.LatheGeometry(pts, 36); lg.rotateX(Math.PI / 2); lg.computeVertexNormals(); core.geometry.dispose(); core.geometry = lg;
       for (const S of scales) {
         const pos = S.m.geometry.attributes.position, uv = S.m.geometry.attributes.uv;
@@ -583,7 +583,7 @@ function buildFlower(P) {
     center.scale.set(k, k, 1);
     { // 바닥 언덕(과 치맛자락)은 꽃술·봉오리와 따로, 언제나 가장 안쪽 꽃잎 밑동까지 꽉 채운다 — 꽃 목에 바닥이 드러나지 않게
       let kD = 1; for (const [z, r, ov = 0] of [[0.002, rd * 0.995, 0.007], [hd * 0.5, rd * 0.76, 0]]) kD = Math.min(kD, (inner(z + lift0) + ov) / r);
-      kD = Math.max(0.05, kD); dome.scale.set(kD / k, kD / k, 1); if (skirt) skirt.scale.x = skirt.scale.y = kD / k; }
+      kD = Math.max(0.05, kD); cinfo.k = k; cinfo.kD = kD; dome.scale.set(kD / k, kD / k, 1); if (skirt) skirt.scale.x = skirt.scale.y = kD / k; }
     if (spill) {   // 넘친 가루: 다 핀 뒤에만, 그 자리 꽃잎·꽃심 겉면을 실제로 재어 그 위에 얹는다 (공중에 뜨지 않게)
       const done = t >= 0.999, M = new THREE.Matrix4();
       if (!done) { if (spill.placed !== false) { M.makeScale(0, 0, 0); for (let q = 0; q < spill.list.length; q++) spill.sm.setMatrixAt(q, M); spill.sm.instanceMatrix.needsUpdate = true; spill.placed = false; } }
@@ -614,7 +614,7 @@ function buildFlower(P) {
       }
     }
   }
-  F = { group, shape, P, SHEER }; window._F = F;
+  cinfo.rd = rd; cinfo.rimR = rimR; cinfo.maxOff = maxOff; F = { group, shape, P, SHEER, cinfo }; window._F = F;
 }
 
 
@@ -666,3 +666,6 @@ export function _stats() {   // 시험용: 지금 꽃이 쓰는 그림(텍스처
   if (F) F.group.traverse(o => { const ms = o.material ? [].concat(o.material) : []; for (const m of ms) for (const k of ['map', 'bumpMap', 'emissiveMap', 'alphaMap']) { const t = m[k]; if (t && !seen.has(t)) { seen.add(t); const im = t.image || {}; bytes += (im.__w || im.width || 0) * (im.__h || im.height || 0) * 4 * 1.33; } } });
   return { tex: seen.size, MB: +(bytes / 1048576).toFixed(1), gl: renderer.info.memory.textures, calls: renderer.info.render.calls };
 }
+export function _cam(x, y, z) { controls.autoRotate = false; camera.position.set(x, y, z); controls.target.set(0, 0, 0.12); controls.update(); }   // 시험용: 정해진 각도에서 보기
+export function _proj(x, y, z) { camera.updateMatrixWorld(); const v = new THREE.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }
+export function _still() { renderer.setAnimationLoop(null); if (F) F.group.rotation.set(0, 0, 0); controls.update(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }   // 시험용: 멈춘 한 장
