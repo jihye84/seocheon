@@ -200,7 +200,20 @@ function buildFlower(P) {
     const rb = R0 + 0.075 * Math.pow(Math.sin(Math.PI * Math.min(1, s / 1.12)), 0.75), zb = 0.97 * s;   // 밑동은 어느 꽃잎이든 같은 둘레(R0)에서 — 늦게 피는 꽃잎도 밑동은 함께 넓어진다
     return [lerp(rb, R0 + ro, e), lerp(zb, zo, e), 1.25 * s * Math.pow(1 - e, 1.6)];
   }
-  const eOf = (t, kfn) => { const u = clamp1((t - 0.12 * kfn) / 0.88); return u * u * (3 - 2 * u); };
+  /* 피어나는 성격: 꽃마다 다르다(씨앗 숫자로)
+     - 겹꽃은 바깥 겹부터 한 겹씩: 안쪽 겹은 바깥 겹이 반쯤 열린 뒤에 열리기 시작한다
+     - 'gentle' 고요히 · 'spring' 머금었다 톡 벌어짐 · 'swirl' 말린 우산처럼 돌며 풀림 · 'lop' 한쪽부터 기울어 열림
+     다 핀 모습(t=1)은 성격과 상관없이 같다 — 시간만 다르게 흐른다 */
+  const BP = ['gentle', 'spring', 'swirl', 'lop'][Math.min(3, (rnd(901) * 4) | 0)];
+  const G = nL >= 2 ? 0.45 + 0.12 * rnd(902) : 0;   // 겹 사이 시차(가장 안쪽 겹이 열리기 시작하는 때)
+  const warp = (t, kfn) => clamp1((t - G * kfn) / (1 - G * kfn));
+  const ease = u => BP === 'spring' ? 1 - Math.pow(1 - Math.pow(u, 1.8), 3.2) : u * u * (3 - 2 * u);   // spring: 한동안 머금었다가 톡 벌어지고 천천히 자리 잡음(되돌아오는 넘침 없이 — 꽃잎이 서로 뚫지 않게)
+  const SWR = BP === 'swirl' ? (0.5 + 0.35 * rnd(903)) * (rnd(904) < 0.5 ? 1 : -1) : 0;   // 풀리며 도는 각(라디안)
+  const eOf = (t, kfn, d = 0) => {
+    const w = warp(t, kfn), dd = BP === 'lop' ? d * (1 + 2.5 * (1 - w)) : d;   // 한쪽부터: 피는 동안만 둘레 시차를 크게(다 피면 원래대로)
+    const u = clamp1((w - dd - 0.12 * kfn) / 0.88); return ease(u);
+  };
+  const bloomMs = 7000 * (0.85 + 0.3 * rnd(905)) * (1 + 0.3 * (Math.min(nL, 4) - 1));   // 겹이 많을수록 천천히
 
   // 무늬가 소박하고 윤기 없는 꽃: 꽃잎이 얇아 살짝 비친다 (불투명도 93%)
   const SHEER = !P.gloss && !P.breaker && !P.eye && !P.spots && !P.net && !P.fuzz && !(P.many && P.many.grad);
@@ -254,9 +267,9 @@ function buildFlower(P) {
           const v = r * NC + c, y = loc[v * 2 + 1];
           const off = SP ? sp.k * dSP : sp.k * LG + clamp1((hp - y) / (hp + hn)) * GAP;
           const lim = SP ? 0.95 * Math.PI : 0.92 * step, da = Math.max(-lim, Math.min(lim, y * ws / rho));   // 꽃잎 한 장은 제 자리(이웃 꽃잎 자리까지)를 넘어 둘러 감기지 않는다
-          const a = sp.rot + jit + tw + da;
+          const a = sp.rot + jit + tw + da + (SWR ? SWR * Math.pow(1 - warp(t, sp.kfn), 1.5) : 0);   // 말린 우산: 겹째로 돌며 풀린다
           // 이 각도의 흔들림: 기울기(더 서거나 눕기), 휨, 늦게 피기 — 같은 각도면 어느 꽃잎이든 같다
-          const ev = eOf(t - delayAt(a), sp.kfn), dphi = TILT * tiltW(a) * ev, dkap = 0.18 * kapW(a) * ev;
+          const ev = eOf(t, sp.kfn, delayAt(a)), dphi = TILT * tiltW(a) * ev, dkap = 0.18 * kapW(a) * ev;
           const [rv, zv] = profile(s, ev, sp.kfn, dphi, dkap);
           // 꽃잎 끝 장마다 다른 젖힘: 이웃이 겹치지 않는 가운데 띠에서만
           const excl = SP ? 0 : clamp1(((0.9 * step - hA) - Math.abs(da)) / (0.25 * step));
@@ -272,7 +285,7 @@ function buildFlower(P) {
   function radiusAtA(zq, t) {   // 실제 꽃잎과 같은 흔들림을 넣어, 둘레 여러 각도 가운데 가장 좁은 곳
     let best = 1e9;
     for (let q = 0; q < 16; q++) {
-      const a = q / 16 * TAU, ev = eOf(t - delayAt(a), innermost.kfn), dp = TILT * tiltW(a) * ev, dk = 0.18 * kapW(a) * ev;
+      const a = q / 16 * TAU, ev = eOf(t, innermost.kfn, delayAt(a)), dp = TILT * tiltW(a) * ev, dk = 0.18 * kapW(a) * ev;
       let prev = profile(0, ev, innermost.kfn, dp, dk), r = null;
       for (let i = 1; i <= 60; i++) { const p = profile(i / 60 * 1.2, ev, innermost.kfn, dp, dk); if (p[1] >= zq) { const w = (zq - prev[1]) / ((p[1] - prev[1]) || 1); r = lerp(prev[0], p[0], w); break; } prev = p; }
       best = Math.min(best, r ?? prev[0]);
@@ -280,7 +293,7 @@ function buildFlower(P) {
     return best;
   }
   function radiusAt(zq, t) {
-    const e = eOf(t - LATE, innermost.kfn), dp = TILT; let prev = profile(0, e, innermost.kfn, dp);   // 가장 늦고 가장 곧게 선 쪽을 기준으로
+    const e = eOf(t, innermost.kfn, LATE), dp = TILT; let prev = profile(0, e, innermost.kfn, dp);   // 가장 늦고 가장 곧게 선 쪽을 기준으로
     for (let q = 1; q <= 80; q++) { const p = profile(q / 80 * 1.2, e, innermost.kfn, dp); if (p[1] >= zq) { const w = (zq - prev[1]) / ((p[1] - prev[1]) || 1); return lerp(prev[0], p[0], w); } prev = p; }
     return prev[0];
   }
@@ -726,7 +739,7 @@ function buildFlower(P) {
       }
     }
   }
-  cinfo.rd = rd; cinfo.rimR = rimR; cinfo.maxOff = maxOff; F = { group, shape, P, SHEER, cinfo, tick: F_tick }; window._F = F;
+  cinfo.rd = rd; cinfo.rimR = rimR; cinfo.maxOff = maxOff; F = { group, shape, P, SHEER, cinfo, tick: F_tick, bloomMs, BP, G }; window._F = F;
 }
 
 
@@ -759,7 +772,7 @@ export function open3D(P, info) {
     if (bloomT0 === null) bloomT0 = now;
     let moving = false;
     if (F) {
-      const t = Math.min(1, Math.max(0, (now - bloomT0 - HOLD) / BLOOM));
+      const t = Math.min(1, Math.max(0, (now - bloomT0 - HOLD) / (F.bloomMs || BLOOM)));
       if (t !== lastT) { F.shape(t); lastT = t; moving = true; }
       F.tick(now, t >= 1);
       F.group.rotation.z = Math.sin(now / 2600) * 0.025; F.group.rotation.x = Math.sin(now / 3700) * 0.02;
