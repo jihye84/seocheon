@@ -98,6 +98,7 @@ function disposeFlower() {
 
 function buildFlower(P) {
   disposeFlower();
+  let F_tick = () => { };
   const group = new THREE.Group(); scene.add(group);
   const SP = !P.fused && (P.many || P.layers >= 3), NT = P.count * P.layers, step = TAU / P.count;
   const nL = P.layers, rimR = P.cType === 'stamen' ? 0.035 : P.cType === 'bud' ? 0.045 : Math.max(0.045, P.cR * 0.8);   // 봉오리 속: 귤꼭지처럼 아주 작은 꽃심   // 꽃심 둘레: 꽃잎이 여기서 돋는다 (실 꽃술 꽃은 바늘구멍처럼 좁은 목에서 꽃잎이 모여 돋는다)
@@ -203,11 +204,13 @@ function buildFlower(P) {
 
   // 무늬가 소박하고 윤기 없는 꽃: 꽃잎이 얇아 살짝 비친다 (불투명도 93%)
   const SHEER = !P.gloss && !P.breaker && !P.eye && !P.spots && !P.net && !P.fuzz && !(P.many && P.many.grad);
+  // 솜털 꽃(할미꽃·솜다리처럼): 꽃잎 겉에 보송한 털 — 비스듬히 볼수록 은빛으로 번지는 벨벳 윤기(sheen)
+  const MAT = P.fuzz ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial, FUZZ = P.fuzz ? { sheen: 1, sheenRoughness: 0.3, sheenColor: new THREE.Color(0xf4f2ff) } : {};
   const petals = [], FRONT_IN = window._frontIn ?? true;   // 꽃잎 안쪽(윗면)이 앞면인지 — 그림은 안쪽에, 바깥면은 바탕빛만
   const NS = 30, NTv = 18;
   for (const sp of specs) {
     const T = petalTex(sp), sc = sp.len / T.len;
-    const mat = new THREE.MeshStandardMaterial({ map: T.map, bumpMap: T.bump, bumpScale: 3, alphaTest: 0.45, side: FRONT_IN ? THREE.FrontSide : THREE.BackSide, shadowSide: THREE.DoubleSide, roughness: 0.66, metalness: 0,
+    const mat = new MAT({ ...FUZZ, map: T.map, bumpMap: T.bump, bumpScale: 3, alphaTest: 0.45, side: FRONT_IN ? THREE.FrontSide : THREE.BackSide, shadowSide: THREE.DoubleSide, roughness: 0.66, metalness: 0,
       emissive: 0xffffff, emissiveMap: T.map, emissiveIntensity: SHEER ? 0.5 : 0.4, transparent: true, opacity: SHEER ? 0.93 : 0.97, ...(SHEER ? { roughness: 0.85 } : {}) });   // 모든 꽃잎이 살짝 비친다: 소박한 꽃 93%, 무늬 있는 꽃 97%
     const geo = new THREE.PlaneGeometry(1, 1, NS, NTv), uv = geo.attributes.uv, loc = new Float32Array(uv.count * 2);
     // 가로줄(꼭짓점 줄)을 그 길이 자리의 실제 꽃잎 너비에만 촘촘히 깐다 — 가는 밑동도 충분한 줄로 덮여 넓힐 때 틈이 나지 않는다
@@ -225,7 +228,7 @@ function buildFlower(P) {
       curl: (rnd(salt + 1) - 0.5) * 0.12 };                 // 꽃잎 끝이 살짝 젖혀지거나(−) 오므라짐(+)
     m.userData.plainTex = T.plain; group.add(m); petals.push(m);
     // 바깥면(등): 같은 모양에 무늬 없는 바탕빛만
-    const back = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: T.plain, alphaTest: 0.45, side: FRONT_IN ? THREE.BackSide : THREE.FrontSide, roughness: 0.7, metalness: 0, emissive: 0xffffff, emissiveMap: T.plain, emissiveIntensity: SHEER ? 0.42 : 0.3, transparent: true, opacity: SHEER ? 0.93 : 0.97, ...(SHEER ? { roughness: 0.85 } : {}) }));
+    const back = new THREE.Mesh(geo, new MAT({ ...FUZZ, map: T.plain, alphaTest: 0.45, side: FRONT_IN ? THREE.BackSide : THREE.FrontSide, roughness: 0.7, metalness: 0, emissive: 0xffffff, emissiveMap: T.plain, emissiveIntensity: SHEER ? 0.42 : 0.3, transparent: true, opacity: SHEER ? 0.93 : 0.97, ...(SHEER ? { roughness: 0.85 } : {}) }));
     back.receiveShadow = true; group.add(back);
   }
   function shapePetals(t) {
@@ -553,10 +556,114 @@ function buildFlower(P) {
     lift = sh;
   }
 
+  /* ---------- 2D에만 있던 꾸밈을 3D로: 술 다발 · 술 고리 · 이슬 ---------- */
+  let tuftG = null, ringG = null;
+  if (P.tuft && P.tuft.kind === 'brush') {   // 엉겅퀴처럼 꽃심에서 솔처럼 촘촘히 솟은 술: 가운데는 곧게, 바깥은 비스듬히, 끝에 꽃밥
+    const T = P.tuft, n = T.F.length, c0 = col(T.c[0]), c1 = col(T.c[1]);
+    const fg = new THREE.CylinderGeometry(0.55, 1, 1, 5, 4, true); fg.translate(0, 0.5, 0); fg.rotateX(Math.PI / 2);   // 밑동에서 위(z)로 길이 1
+    { const p = fg.attributes.position, cl = new Float32Array(p.count * 3); for (let v = 0; v < p.count; v++) { const u = p.getZ(v), c = c0.clone().lerp(c1, Math.pow(Math.max(0, u), 0.8)); cl[v * 3] = c.r; cl[v * 3 + 1] = c.g; cl[v * 3 + 2] = c.b; } fg.setAttribute('color', new THREE.BufferAttribute(cl, 3)); }
+    const fib = new THREE.InstancedMesh(fg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }), n);
+    const tip = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 6, 4), new THREE.MeshStandardMaterial({ color: c1.clone().offsetHSL(0.02, 0.05, 0.08), roughness: 0.5, emissive: c1, emissiveIntensity: 0.15 }), n);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 0, 1), D = new THREE.Vector3(), S = new THREE.Vector3(), Pp = new THREE.Vector3(), Cc = new THREE.Color();
+    T.F.forEach(([a, L, o, tw], k) => {
+      const jr = (mix(P.seed + k, 0x7a11) % 1000) / 1000, r0 = o * rd * 0.88, u = r0 / rd;
+      const lean = Math.asin(Math.min(0.95, 0.35 + 0.6 * o)) * (0.85 + jr * 0.3), a2 = a + tw * 0.3, len = L * (0.85 + jr * 0.3) * 0.9;
+      D.set(Math.sin(lean) * Math.cos(a2), -Math.sin(lean) * Math.sin(a2), Math.cos(lean)); Q.setFromUnitVectors(up, D);
+      Pp.set(Math.cos(a) * r0, -Math.sin(a) * r0, hd * Math.pow(Math.max(0, 1 - u * u), 0.8) - 0.004);
+      M.compose(Pp, Q, S.set(0.0026, 0.0026, len)); fib.setMatrixAt(k, M); fib.setColorAt(k, Cc.setScalar(0.85 + jr * 0.3));
+      const ar = o > 0.12 ? 0.006 + jr * 0.004 : 0;
+      M.compose(Pp.clone().addScaledVector(D, len), Q, S.set(ar, ar, ar * 1.6)); tip.setMatrixAt(k, M);
+    });
+    fib.castShadow = tip.castShadow = true;
+    tuftG = new THREE.Group(); tuftG.add(fib, tip); center.add(tuftG);
+  }
+  if (P.tuft && P.tuft.kind === 'ring') {   // 시계꽃처럼 꽃심 둘레에서 꽃잎 위로 둥글게 퍼지는 가는 술: 안쪽·가운데·끝 세 띠 빛깔
+    const T = P.tuft, cols = T.c.map(col), bands = [0.28, 0.5];
+    // 다 핀 꽃잎 윗면 높이: 각도마다 모든 겹 꽃잎 몸매 가운데 가장 높은 곳, 술은 그 위에 살짝 떠서 눕는다
+    const eB0 = eB; eB = 1;
+    const kfs = [...new Set(specs.map(q => +q.kfn.toFixed(3)))];
+    const NA = 96, lines = new Map();   // 각도를 96칸으로 나눠 칸마다 몸매 선을 한 번만 셈한다(만드는 시간 절약)
+    const zTop = (a, r) => {
+      const bi = ((Math.round(a / TAU * NA) % NA) + NA) % NA;
+      let L = lines.get(bi);
+      if (!L) { const aa = bi / NA * TAU, dphi = TILT * tiltW(aa), dkap = 0.18 * kapW(aa); L = kfs.map(kf => { const q = []; for (let i = 0; i <= 40; i++) q.push(profile(i / 40 * 1.15, 1, kf, dphi, dkap)); return q; }); lines.set(bi, L); }
+      let best = -1;
+      for (const q of L) for (let i = 1; i < q.length; i++) { const p0 = q[i - 1], p = q[i]; if ((p0[0] - r) * (p[0] - r) <= 0) { const w = (r - p0[0]) / ((p[0] - p0[0]) || 1); best = Math.max(best, lerp(p0[1], p[1], w)); break; } }
+      return best < 0 ? 0.05 : best;
+    };
+    const pos = [], clr = [], idx = []; let base = 0;
+    const NSEG = 12, RAD = 0.0024, RS = 4;
+    // 술 끝은 그 각도 바깥 꽃잎 끝 안쪽까지만 — 꽃잎 밖 허공으로 삐져나가지 않게
+    const rEdge = a => { const dphi = TILT * tiltW(a), dkap = 0.18 * kapW(a); return profile(Math.max(0.2, P.L[0].len - xs), 1, 0, dphi, dkap)[0]; };
+    for (const [a, L0, wv, ph] of T.F) {
+      const r0 = rd * 1.02, pts = [], L = Math.max(r0 + 0.05, Math.min(L0, rEdge(a) * 0.82));
+      for (let z = 0; z <= NSEG; z++) {
+        const u = z / NSEG, d = r0 + (L - r0) * u, off = wv * Math.sin(u * 9 + ph) * u;
+        const x = Math.cos(a) * d - Math.sin(a) * off, y = Math.sin(a) * d + Math.cos(a) * off, aa = Math.atan2(y, x);
+        pts.push(new THREE.Vector3(x, -y, zTop(aa, Math.hypot(x, y)) + maxOff + 0.012 + 0.01 * Math.sin(Math.PI * u)));
+      }
+      const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), NSEG * 2, RAD, RS, false), tp = tg.attributes.position, tu = tg.attributes.uv;
+      for (let v = 0; v < tp.count; v++) {
+        pos.push(tp.getX(v), tp.getY(v), tp.getZ(v)); const u = tu.getX(v), c = cols[u < bands[0] ? 0 : u < bands[1] ? 1 : 2]; clr.push(c.r, c.g, c.b);
+      }
+      const ti = tg.index.array; for (let i = 0; i < ti.length; i++) idx.push(ti[i] + base); base += tp.count; tg.dispose();
+    }
+    eB = eB0;
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('color', new THREE.Float32BufferAttribute(clr, 3)); rg.setIndex(idx); rg.computeVertexNormals();
+    const rm = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })); rm.castShadow = true;
+    ringG = new THREE.Group(); ringG.add(rm); group.add(ringG);
+  }
+  // 이슬: 바깥 꽃잎 위에 맺혔다가 끝으로 굴러가 똑 떨어진다(2D와 같은 차례). 다 핀 뒤에만
+  {
+    const outer = petals.filter(m => m.userData.sp.kfn < 0.2), NC = NS + 1, dew = [];
+    const dm = new THREE.MeshPhysicalMaterial({ color: 0xeef6ff, emissive: 0x2a3446, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.5, clearcoat: 1, clearcoatRoughness: 0.03, specularIntensity: 1, depthWrite: false });
+    const hm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+    const geoB = new THREE.SphereGeometry(1, 16, 10), geoH = new THREE.SphereGeometry(1, 8, 6);
+    for (let k = 0; k < 3 && outer.length; k++) {
+      const b = new THREE.Mesh(geoB, dm.clone()), h = new THREE.Mesh(geoH, hm.clone()); b.castShadow = true; b.add(h); h.position.set(-0.33, 0.3, 0.62); h.scale.setScalar(0.26);
+      b.visible = false; group.add(b); dew.push({ k, b, h });
+    }
+    // 꽃잎 위 한 점: 길이 자리 sAl(0~1), 옆 자리 side(-1~1) → 꽃잎 곡면 위 점과 위쪽 법선
+    const onPetal = (m, sAl, side) => {
+      const { loc, sp } = m.userData, pa = m.geometry.attributes.position, NR = pa.count / NC, want = sAl * sp.len;
+      let c = 0; while (c < NC - 2 && loc[(c + 1) * 2] < want) c++;
+      const fc = clamp1((want - loc[c * 2]) / ((loc[(c + 1) * 2] - loc[c * 2]) || 1));
+      const hwv = m.userData.hw(want), wy = side * 0.6 * (side > 0 ? hwv[0] : hwv[1]);
+      let r = 0; while (r < NR - 2 && loc[((r + 1) * NC + c) * 2 + 1] > wy) r++;
+      const y0 = loc[(r * NC + c) * 2 + 1], y1 = loc[((r + 1) * NC + c) * 2 + 1], fr = clamp1((y0 - wy) / ((y0 - y1) || 1));
+      const V = (rr, cc) => new THREE.Vector3(pa.getX(rr * NC + cc), pa.getY(rr * NC + cc), pa.getZ(rr * NC + cc));
+      const p = V(r, c).lerp(V(r, c + 1), fc).lerp(V(r + 1, c).lerp(V(r + 1, c + 1), fc), fr);
+      const n = V(r, c + 1).sub(V(r, c)).cross(V(r + 1, c).sub(V(r, c))).normalize(); if (n.z < 0) n.negate();
+      return [p, n];
+    };
+    const tUp = new THREE.Vector3(0, 0, 1), Qd = new THREE.Quaternion();
+    F_tick = (now, done) => {
+      for (const d of dew) {
+        if (!done) { d.b.visible = false; continue; }
+        const T = 7 + (mix(P.seed, d.k * 31 + 7) % 500) / 100, off = (mix(P.seed, d.k * 17 + 3) % 1000) / 1000 * T;
+        const u = (now / 1000 + off) / T, cyc = Math.floor(u), f = u - cyc, r = mulberry32((P.seed ^ Math.imul(d.k + 1, 0x9e37) ^ Math.imul(cyc, 0x85eb)) >>> 0);
+        const m = outer[(r() * outer.length) | 0], s0 = 0.3 + r() * 0.2, side = (r() - 0.5) * 0.7, dr = 0.03 + r() * 0.02, sway = (r() - 0.5) * 0.25;
+        let sz = 0, p = null, n = tUp, a = 1;
+        if (f < 0.12) { [p, n] = onPetal(m, s0, side); sz = dr * (0.4 + 0.6 * f / 0.12); a = f / 0.12; }
+        else if (f < 0.62) { const e = (f - 0.12) / 0.5; [p, n] = onPetal(m, s0 + (0.94 - s0) * e * e, side + sway * Math.sin(e * 3)); sz = dr * (1 + 0.1 * e); }
+        else if (f < 0.86) {
+          const e = (f - 0.62) / 0.24, [p0, n0] = onPetal(m, 0.94, side + sway * Math.sin(3)), [p1] = onPetal(m, 0.9, side + sway * Math.sin(3));
+          p = p0.clone().addScaledVector(p0.clone().sub(p1).normalize(), 0.06 * e); p.z -= 1.1 * e * e; n = n0; sz = dr * (1 - 0.45 * e); a = 1 - e;
+        }
+        if (!p || sz <= 0) { d.b.visible = false; continue; }
+        d.b.visible = true; Qd.setFromUnitVectors(tUp, n); d.b.quaternion.copy(Qd);
+        d.b.position.copy(p).addScaledVector(n, sz * 0.5); d.b.scale.set(sz, sz, sz * 0.55);   // 꽃잎 위에 납작하게 앉은 물방울
+        d.b.material.opacity = 0.5 * a; d.h.material.opacity = 0.9 * a;
+      }
+    };
+  }
+
   function shape(t) {
     eB = eOf(t, 0);
     shapePetals(t); if (shapeSepals) shapeSepals(t);
     const e = eOf(t, 0), br = lerp(budR * 1.05, rimR * 0.85, e);
+    if (tuftG) tuftG.scale.set(1, 1, Math.max(0.01, sstep(0.45, 0.95, t)));   // 술 다발은 꽃이 벌어지며 솟는다
+    if (ringG) { const g2 = Math.max(0.001, sstep(0.7, 1, t)); ringG.scale.set(g2, g2, 1); ringG.visible = t > 0.7; }   // 술 고리는 거의 다 핀 뒤 둥글게 펼쳐진다
     shapeBulb(e);
     // 꽃심은 그 높이의 가장 안쪽 꽃잎보다 안에 들도록 오므렸다가, 꽃잎이 벌어지는 만큼 펼친다
     // 가장 안쪽 겹 꽃잎의 실제 꼭짓점들로 '높이마다 가장 안쪽 꽃잎이 축에서 떨어진 거리'를 잰다 (흔들림·겹 띄움까지 그대로)
@@ -614,7 +721,7 @@ function buildFlower(P) {
       }
     }
   }
-  cinfo.rd = rd; cinfo.rimR = rimR; cinfo.maxOff = maxOff; F = { group, shape, P, SHEER, cinfo }; window._F = F;
+  cinfo.rd = rd; cinfo.rimR = rimR; cinfo.maxOff = maxOff; F = { group, shape, P, SHEER, cinfo, tick: F_tick }; window._F = F;
 }
 
 
@@ -649,6 +756,7 @@ export function open3D(P, info) {
     if (F) {
       const t = Math.min(1, Math.max(0, (now - bloomT0 - HOLD) / BLOOM));
       if (t !== lastT) { F.shape(t); lastT = t; moving = true; }
+      F.tick(now, t >= 1);
       F.group.rotation.z = Math.sin(now / 2600) * 0.025; F.group.rotation.x = Math.sin(now / 3700) * 0.02;
     }
     // 다 핀 뒤 휴대폰에서는 1초에 30장만 그린다(천천히 도는 꽃이라 눈에 차이가 없고, 배터리와 열을 아낀다)
