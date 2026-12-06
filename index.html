@@ -381,6 +381,7 @@ body.narrow #hint{top:auto;bottom:auto;top:calc(max(12px,env(safe-area-inset-top
 
 <script>
 'use strict';
+addEventListener('contextmenu', e => e.preventDefault());   // PC에서 오른쪽 클릭 메뉴(그림 저장 등)를 막는다
 /* ========================================================
    서천꽃밭 — 세상 사람마다 한 송이씩, 서로 다른 꽃
    꽃밭은 끝없는 격자. 칸 (i,j)마다 해시로 정해진 꽃이 핀다.
