@@ -17,12 +17,14 @@ const drawPetalOnly = (g, P, R, o, k, n) => drawFlower(g, P, R, { ...o, onlyPeta
 const drawCenterOnly = (g, P, R, o) => drawFlower(g, P, R, { ...o, onlyCenter: true });
 
 /* ---------- 2. 장면 ---------- */
-const PX = 600 / 1.34, TEX = 768;
+// 휴대폰(작은 화면·손가락 조작)이나 메모리가 적은 기기는 꽃잎 그림을 작게, 가짓수를 적게 — 메모리와 만드는 시간을 아낀다
+const LOW = (navigator.deviceMemory && navigator.deviceMemory <= 4) || (matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 700);
+const PX = 600 / 1.34, TEX = LOW ? 512 : 768, TEX_BUDGET = LOW ? 6 : 8;   // 한 송이에 그리는 꽃잎 그림 가짓수 한도
 const stage = $('v3dStage');
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, LOW ? 1.75 : 2));
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
 stage.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.3, 40);
@@ -40,13 +42,22 @@ $('v3dIn').onclick = () => zoomTo(0.8); $('v3dOut').onclick = () => zoomTo(1.25)
 scene.add(new THREE.HemisphereLight(0xe8ecff, 0x1a1630, 1.35));
 const sun = new THREE.DirectionalLight(0xfff4e6, 1.6);
 sun.position.set(-1.6, 2.2, 4); sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024); sun.shadow.bias = -0.0008; sun.shadow.radius = 6;
+sun.shadow.mapSize.set(LOW ? 768 : 1024, LOW ? 768 : 1024); sun.shadow.bias = -0.0008; sun.shadow.radius = 6;
 Object.assign(sun.shadow.camera, { left: -1.6, right: 1.6, top: 1.6, bottom: -1.6, near: 0.5, far: 10 });
 scene.add(sun);
 const rim = new THREE.DirectionalLight(0xb9c8ff, 0.7); rim.position.set(2, -2, -1.5); scene.add(rim);
 
 const col = h => { const m = String(h).match(/hsla?\(([-\d.]+),\s*([\d.]+)%,\s*([\d.]+)%/); return m ? new THREE.Color().setHSL(((+m[1] % 360) + 360) % 360 / 360, +m[2] / 100, +m[3] / 100, THREE.SRGBColorSpace) : new THREE.Color(h); };
-function canvasTex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }
+/* 그림을 GPU로 올린 뒤에는 캔버스를 비운다 — 아이폰은 캔버스 메모리 한도를 넘으면 페이지를 닫아 버린다.
+   한 캔버스를 여러 그림이 함께 쓰면 모두 올라간 뒤에 비운다 */
+const pend = new Map();
+function freeAfterUpload(t) {
+  const c = t.image; pend.set(c, (pend.get(c) || 0) + 1);
+  t.onUpdate = () => { const n = pend.get(c) - 1; if (n > 0) { pend.set(c, n); return; } pend.delete(c); c.__w = c.width; c.__h = c.height; c.width = c.height = 1; };
+  return t;
+}
+const freeCanvas = (...cs) => cs.forEach(c => { c.width = c.height = 1; });   // 잠깐 쓴 캔버스도 바로 돌려준다
+function canvasTex(c) { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return freeAfterUpload(t); }
 /* 핏줄 돋움: 그림에서 '가늘게 튀는 선'만 골라 볼록하게 — 밝기와 그 둘레 평균의 차이(가는 선은 크게, 넓은 무늬는 테두리만 약하게) */
 function veinBump(src) {
   const W = src.width, H = src.height, sm = document.createElement('canvas'); sm.width = W >> 2; sm.height = H >> 2;
@@ -69,7 +80,8 @@ function veinBump(src) {
     o[i] = o[i + 1] = o[i + 2] = v; o[i + 3] = 255;
   }
   const c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(out, 0, 0);
-  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+  freeCanvas(sm, bl, sm2, bl2);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return freeAfterUpload(t);
 }
 function bend(s, phi0, kap) {
   if (Math.abs(kap) < 1e-4) return [s * Math.cos(phi0), s * Math.sin(phi0)];
@@ -102,11 +114,12 @@ function buildFlower(P) {
   /* 꽃잎 그림: 장수가 적으면 한 장씩 따로, 많으면 겹(띠)마다 한 장을 그려 길이에 맞춰 늘려 쓴다 */
   const maxLen = Math.max(...P.L.map(l => l.len)), maxW = Math.max(...P.L.map(l => l.wmax));
   const PB = { x0: -0.06, x1: maxLen * 1.12 + 0.06, y0: -(maxW * 1.35 + 0.1), y1: maxW * 1.35 + 0.1 };
-  const unique = specs.length <= 16, texCache = new Map();
+  // 1~2겹: 겹마다 꽃잎 그림을 몇 가지(VAR)만 그려 돌려 쓴다 — 장수가 많아도 그림 가짓수는 한도 안에서
+  const unique = !SP, VAR = Math.max(1, Math.floor(TEX_BUDGET / nL)), texCache = new Map();
   function petalTex(sp) {
-    const key = unique ? sp.k + ':' + sp.n : 'b' + sp.band;
+    const key = unique ? sp.k + ':' + (sp.n % VAR) : 'b' + sp.band;
     if (texCache.has(key)) return texCache.get(key);
-    const rep = unique ? sp : specs.find(q => q.band === sp.band);
+    const rep = unique ? specs.find(q => q.k === sp.k && q.n === sp.n % VAR) : specs.find(q => q.band === sp.band);
     const c = document.createElement('canvas'); c.width = c.height = TEX;
     const g = c.getContext('2d');
     g.scale(TEX / (PB.x1 - PB.x0), TEX / (PB.y1 - PB.y0)); g.translate(-PB.x0, -PB.y0); g.scale(1 / PX, 1 / PX);
@@ -159,7 +172,7 @@ function buildFlower(P) {
         const w = sstep(0.38, 0.6, fr) * sstep(xL, xL + 0.12, xj);
         dd[o] = lerp(r, dd[o], w); dd[o + 1] = lerp(gg, dd[o + 1], w); dd[o + 2] = lerp(b, dd[o + 2], w);
       }
-      const pc = document.createElement('canvas'); pc.width = pc.height = W; pc.getContext('2d').putImageData(img, 0, 0); return canvasTex(pc); })();
+      const pc = document.createElement('canvas'); pc.width = pc.height = W; pc.getContext('2d').putImageData(img, 0, 0); freeCanvas(sm, bl); return canvasTex(pc); })();
     const map = canvasTex(c), out = { map, plain, hw, hwRaw, xPeak, len: rep.len, bump: veinBump(c), xa };
     texCache.set(key, out); return out;
   }
@@ -402,7 +415,7 @@ function buildFlower(P) {
   const center = new THREE.Group(); group.add(center); let skirt = null, spill = null;
   const E = P.cR * 1.5, cc = document.createElement('canvas'); cc.width = cc.height = 512;
   { const g = cc.getContext('2d'); g.translate(256, 256); g.scale(256 / E, 256 / E); g.scale(1 / PX, 1 / PX); drawCenterOnly(g, P, PX, { g: 1, px: PX }); }
-  const cTex = canvasTex(cc), bump = new THREE.CanvasTexture(cc);
+  const cTex = canvasTex(cc), bump = freeAfterUpload(new THREE.CanvasTexture(cc));
   const HT = { dots: 0.34, ring: 0.22, cushion: 0.6, heart: 0.62, bud: 0.2, stamen: 0.3 }, rd = rimR + maxOff + 0.004, hd = (HT[P.cType] ?? 0.3) * rimR;   // 꽃심 언덕은 꽃잎 밑동 둘레까지 넓혀 틈이 없게
   // 2D 꽃심 그림은 낱알 둘레에 짙은 초록 테가 있다 — 3D에서는 꽃잎이 꽃심에 바로 붙으므로, 그림 안쪽(낱알 부분)이 꽃심 언덕을 꽉 채우게 늘려 입힌다
   const UVF = ({ dots: 0.74, cushion: 0.76, ring: 0.72, bud: 0.72 }[P.cType] || 1) * rimR / rd;
@@ -620,21 +633,36 @@ function resize() {
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.zoom = Math.min(1, (w / h) / 1.2); camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
+// 휴대폰이 GPU를 잠깐 빼앗았다 돌려주면(다른 앱 전환 등) 비워 둔 캔버스 대신 꽃을 새로 만든다
+renderer.domElement.addEventListener('webglcontextlost', e => e.preventDefault());
+renderer.domElement.addEventListener('webglcontextrestored', () => { if (running && F) { const P = F.P; buildFlower(P); lastT = -1; } });
 let lastTap = 0;
 renderer.domElement.addEventListener('pointerup', e => { const t = performance.now(); if (t - lastTap < 320) camHome(); lastTap = t; });   // 두 번 톡: 처음 보던 각도로
 export function open3D(P, info) {
   $('v3dName').textContent = info.name; $('v3dMotto').innerHTML = info.motto; $('v3dLoc').textContent = info.loc || '';
   running = true; resize();
   buildFlower(P); bloomT0 = null; lastT = -1; camHome();
+  let lastDraw = 0, shadowAt = -1e9;
   renderer.setAnimationLoop(now => {
     if (bloomT0 === null) bloomT0 = now;
+    let moving = false;
     if (F) {
       const t = Math.min(1, Math.max(0, (now - bloomT0 - HOLD) / BLOOM));
-      if (t !== lastT) { F.shape(t); lastT = t; }
+      if (t !== lastT) { F.shape(t); lastT = t; moving = true; }
       F.group.rotation.z = Math.sin(now / 2600) * 0.025; F.group.rotation.x = Math.sin(now / 3700) * 0.02;
     }
-    controls.update(); renderer.render(scene, camera);
+    // 다 핀 뒤 휴대폰에서는 1초에 30장만 그린다(천천히 도는 꽃이라 눈에 차이가 없고, 배터리와 열을 아낀다)
+    if (!moving && LOW && now - lastDraw < 30) return;
+    const dt = lastDraw ? Math.min(0.1, (now - lastDraw) / 1000) : 1 / 60; lastDraw = now;
+    // 그림자는 꽃이 피는 동안만 매번, 다 핀 뒤에는 0.5초마다 (살랑거림 정도는 그림자에 티가 안 난다)
+    if (moving || now - shadowAt > 500) { renderer.shadowMap.needsUpdate = true; shadowAt = now; }
+    controls.update(dt); renderer.render(scene, camera);
   });
 }
 export function rebloom() { bloomT0 = null; }
 export function close3D() { running = false; renderer.setAnimationLoop(null); disposeFlower(); renderer.renderLists.dispose(); }
+export function _stats() {   // 시험용: 지금 꽃이 쓰는 그림(텍스처) 수와 대략의 GPU 메모리
+  const seen = new Set(); let bytes = 0;
+  if (F) F.group.traverse(o => { const ms = o.material ? [].concat(o.material) : []; for (const m of ms) for (const k of ['map', 'bumpMap', 'emissiveMap', 'alphaMap']) { const t = m[k]; if (t && !seen.has(t)) { seen.add(t); const im = t.image || {}; bytes += (im.__w || im.width || 0) * (im.__h || im.height || 0) * 4 * 1.33; } } });
+  return { tex: seen.size, MB: +(bytes / 1048576).toFixed(1), gl: renderer.info.memory.textures, calls: renderer.info.render.calls };
+}
