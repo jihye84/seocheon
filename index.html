@@ -1251,7 +1251,7 @@ function drawPassion(g, P, cs, lw, px) {
 /* ---------- 3D와 같은 꽃심 (2D를 3D에 맞춘다) ----------
    3D로 피울 수 있는 꽃(통꽃·국화형·톱니 주름꽃이 아닌 꽃)은 2D에서도 3D 꽃과 같은 크기·같은 꾸밈의 꽃심을 그린다.
    크기 셈은 flower3d.js와 똑같다: 꽃잎이 돋는 둘레(rimR) + 겹 사이 띄움(maxOff) */
-const is3DShape = P => !P.fused && !P.many && P.shape !== 'frill';
+const is3DShape = P => !P.fused && !P.many;   // 톱니 주름꽃도 3D로 (통꽃·국화형은 아직)
 const C3 = new WeakMap();
 function c3Geo(P) {
   let c = C3.get(P); if (c) return c;
@@ -3056,7 +3056,7 @@ let storyOn = false;
 /* ---------- 3D로 피워 보기 (flower3d.js를 처음 열 때만 불러온다) ---------- */
 let v3dOn = false, v3dMod = null, v3dCtx = null;
 let hasGL = null;
-const can3D = P => !!P && !P.fused && !P.many && P.shape !== 'frill' && (hasGL ?? (hasGL = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } })()));   // 통꽃·국화형·톱니 주름꽃과 3D를 못 쓰는 기기는 단추를 감춘다
+const can3D = P => !!P && is3DShape(P) && (hasGL ?? (hasGL = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } })()));   // 통꽃·국화형·톱니 주름꽃과 3D를 못 쓰는 기기는 단추를 감춘다
 async function open3D(P, name, loc, kind, sp) {
   if (v3dOn || !can3D(P)) return;
   v3dCtx = { P, name, loc, kind: kind || 'field', sp: sp || null };
@@ -3065,7 +3065,7 @@ async function open3D(P, name, loc, kind, sp) {
   $('v3dName').textContent = name || D.name; $('v3dMotto').innerHTML = D.motto.map(esc).join('<br>'); $('v3dLoc').textContent = loc || '';
   const slow = setTimeout(() => { if (v3dOn && w.style.opacity !== '0') w.textContent = '3D 도구를 불러오는 데 시간이 걸리고 있어요. 잠시 뒤 다시 열어 보세요.'; }, 15000);
   try {
-    if (!v3dMod) v3dMod = await import('./flower3d.js?v=5');
+    if (!v3dMod) v3dMod = await import('./flower3d.js?v=6');
     if (!v3dOn) return;
     v3dMod.open3D(P, { name: name || D.name, motto: D.motto.map(esc).join('<br>'), loc: loc || '' });
     w.style.opacity = 0;
