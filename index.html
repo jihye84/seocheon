@@ -2521,14 +2521,14 @@ RUIN.P = gen(RUIN.seed, RUIN.hue, RUIN.pal, RUIN.force); RUIN.P.motto = RUIN.mot
 
 /* 특별한 칸: 신화 속 꽃, 받은 링크의 꽃, 내 꽃 */
 const specials = new Map(), tagSp = new Map();
-let friendFirst = true, tourOn = false, tourSp = null, tourPrev = null;
+let friendFirst = true, tourOn = false, tourSp = null, tourPrev = null, selSp = null;   // selSp: 꽃구경 멈춤 중 고른 꽃(꽃구경 꽃과 똑같이 또렷하게·후광과 함께 그린다)
 const friendDiffers = () => !!(user && friend && (friend.seed !== user.seed || friend.color !== user.color || friend.name !== user.name));
 function refreshSpecials() {
   specials.clear();
   for (const m of MYTHS) specials.set(keyOf(m.i, m.j), m);
   if (isWarden(user)) specials.set(keyOf(RUIN.i, RUIN.j), RUIN);
   for (const [k, t] of tagSp) if (!specials.has(k)) specials.set(k, t);   // 이름표가 달린 꽃
-  for (const t of [tourPrev, tourSp]) if (t && !specials.has(keyOf(t.i, t.j))) specials.set(keyOf(t.i, t.j), t);   // 꽃 감상에서 방금 본 꽃과 지금 피어나는 꽃
+  for (const t of [tourPrev, tourSp, selSp]) if (t && !specials.has(keyOf(t.i, t.j))) specials.set(keyOf(t.i, t.j), t);   // 꽃 감상에서 방금 본 꽃과 지금 피어나는 꽃
   if (user) specials.set(keyOf(user.i, user.j), user);
   if (friend && !(user && user.seed === friend.seed && !friendFirst)) specials.set(keyOf(friend.i, friend.j), friend);   // 나와 같은 꽃을 가진 친구: 링크로 왔을 때는 친구 꽃부터
 }
@@ -3652,7 +3652,7 @@ function stopTour(keep) {
   tourOn = false; document.body.classList.remove('tour'); $('tourCap').classList.remove('on');
   try { tourLock && tourLock.release(); } catch (e) { } tourLock = null;
   const at = focus ? [focus.i, focus.j] : null;
-  tourSp = tourPrev = tourTarget = null; refreshSpecials(); anim = null;
+  tourSp = tourPrev = tourTarget = selSp = null; refreshSpecials(); anim = null;
   requestAnimationFrame(() => { measureStage(); if (at) focusCell(at[0], at[1]); });
 }
 // 꽃구경 중 화면을 누르면 끝나지 않고 잠시 멈춘다: 마음에 담기 · 내 꽃 찾기 · 이어가기 · 멈추고 둘러보기
@@ -3690,9 +3690,6 @@ function tmSync() {
 function drawTourSel() {   // 고른 꽃에 조명: 둘레는 살며시 어두워지고, 그 꽃만 따스한 빛을 받는다
   const c = tourSel, [x, y] = screenOf(c.cx, c.cy), r = c.size * cam.ppu * .56, k = Math.min(1, (now - (c.at || 0)) / .7), a = .55 + .2 * Math.sin(now * 2.4);
   ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  const R = Math.hypot(W, H), dim = ctx.createRadialGradient(x, y, r * .95, x, y, r * 2.6);
-  dim.addColorStop(0, 'rgba(4,3,14,0)'); dim.addColorStop(1, `rgba(4,3,14,${.5 * k})`);
-  ctx.fillStyle = dim; ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = 'lighter';
   const lit = ctx.createRadialGradient(x, y - r * .15, 0, x, y, r * 1.05); lit.addColorStop(0, `rgba(255,240,215,${.12 * k})`); lit.addColorStop(1, 'rgba(255,240,215,0)');
   ctx.fillStyle = lit; ctx.beginPath(); ctx.arc(x, y, r * 1.05, 0, TAU); ctx.fill();
@@ -3707,6 +3704,9 @@ let capWasOn = false;
 function capBack() { if (capWasOn && tourTarget) tourCaption(tourTarget); else $('tourCap').classList.remove('on'); }   // 자막을 꽃구경하던 꽃으로 되돌린다
 function selectFlower(h) {
   tourSel = h && !isTarget(h) ? Object.assign(h, { at: now }) : null; tmSync();
+  // 고른 꽃도 꽃구경 꽃과 같은 조명: 작은 그림 대신 또렷하게 새로 그리고 빛깔 후광을 두른다(이름표·신화 꽃은 원래 그렇게 그려진다)
+  selSp = tourSel && !tourSel.sp ? { kind: 'tour', name: '', seed: tourSel.seed, i: tourSel.i, j: tourSel.j, cx: tourSel.cx, cy: tourSel.cy, size: tourSel.size, P: cellP(tourSel.i, tourSel.j, tourSel.seed), bloomT: now - 60 } : null;
+  refreshSpecials();
   if (tourSel) {
     // 멈춤 창 아래와 자막 위 사이의 빈자리 한가운데로
     const P = (h.sp && h.sp.P) || cellP(h.i, h.j, h.seed); playMelody(P, .85, .15);
@@ -3718,7 +3718,7 @@ function selectFlower(h) {
 function pauseTour() { if (!tourOn || tourPaused) return; tourPaused = true; pauseAt = now; pauseCam = [cam.x, cam.y]; selPan = null; capWasOn = $('tourCap').classList.contains('on'); tmSync(); $('tourMenu').classList.add('on'); }
 function resumeTour() {
   if (!tourPaused) return;
-  $('tourMenu').classList.remove('on'); if (tourSel) capBack(); tourSel = null;
+  $('tourMenu').classList.remove('on'); if (tourSel) capBack(); tourSel = null; if (selSp) { selSp = null; refreshSpecials(); }
   tourPaused = false; selPan = null; tourReturning = false;
   const d = now - pauseAt, flying = anim && now - d < anim.t0 + anim.dur;
   if (flying && !pauseCam) { anim.t0 += d; return; }
@@ -4493,10 +4493,12 @@ function drawSpecial(sp, t) {
   }
 }
 function drawFocusVeil() {
-  if (!focus) return;
-  const fo = smooth(90, 260, cam.ppu) * (focus.sp ? 1 : .7);
+  // 꽃구경을 멈추고 옆 꽃을 고르면 장막의 가운데도 그 꽃으로 옮긴다(고른 꽃이 장막 그늘에 들지 않게)
+  const S = tourPaused && tourSel ? { x: tourSel.cx, y: tourSel.cy, size: tourSel.size, sp: 1 } : focus;
+  if (!S) return;
+  const fo = smooth(90, 260, cam.ppu) * (S.sp ? 1 : .7) * (S === focus || !tourSel.at ? 1 : Math.min(1, (now - tourSel.at) / .7));
   if (fo <= 0) return;
-  const [sx, sy] = screenOf(focus.x, focus.y), R = cam.ppu * focus.size / 2;
+  const [sx, sy] = screenOf(S.x, S.y), R = cam.ppu * S.size / 2;
   const vg = ctx.createRadialGradient(sx, sy, R * 1.05, sx, sy, R * 3.2);
   vg.addColorStop(0, 'rgba(3,4,12,0)'); vg.addColorStop(1, `rgba(3,4,12,${.62 * fo})`);
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, H);
