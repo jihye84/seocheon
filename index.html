@@ -381,6 +381,7 @@ body.narrow #hint{top:auto;bottom:auto;top:calc(max(12px,env(safe-area-inset-top
 
 <script>
 'use strict';
+addEventListener('contextmenu', e => e.preventDefault());   // PC에서 오른쪽 클릭 메뉴(그림 저장 등)를 막는다
 /* ========================================================
    서천꽃밭 — 세상 사람마다 한 송이씩, 서로 다른 꽃
    꽃밭은 끝없는 격자. 칸 (i,j)마다 해시로 정해진 꽃이 핀다.
@@ -1687,19 +1688,21 @@ function drawCalyx(g, P, sc, gr, px, lw) {
 /* g: 꽃 중심으로 옮긴 캔버스, R: 꽃잎 반지름(px), o.g: 피어난 정도 0~1 */
 let PETAL_EDGE = false;   // 꽃잎 윤곽선 (없는 쪽이 더 자연스러워 꺼 둠 — true로 바꾸면 다시 생김)
 function drawFlower(g, P, R, o) {
+  // 3D 보기용 선택지: o.onlyPetal = [겹, 장] 이면 그 꽃잎 한 장만 제자리(돌리지 않고)에, o.onlyCenter 이면 꽃심만 그린다
+  const OP = o.onlyPetal || null, OC = !!o.onlyCenter, PART = !!(OP || OC);
   // 피어나는 차례(gr 0→1): 빈자리 → 꽃받침이 돋음 → 잎이 펼쳐짐 → 꽃봉오리가 부풂 → 바깥 꽃잎부터 벌어짐 → 꽃술
   const gr = o.g == null ? 1 : o.g, px = o.px || R, full = gr >= 1;
   if (gr <= 0) return;
   g.save(); g.scale(R, R);
   const lw = 1 / R;
   const leafS = full ? 1 : ease3(clamp01((gr - .06) / .25));
-  if (leafS > 0) for (const L of P.leaves) { g.save(); g.rotate(L.ang); g.scale(leafS, leafS); drawLeaf(g, L, lw, 0, px); g.restore(); }
+  if (leafS > 0 && !PART) for (const L of P.leaves) { g.save(); g.rotate(L.ang); g.scale(leafS, leafS); drawLeaf(g, L, lw, 0, px); g.restore(); }
   const pk = P.cal && P.cal.peek && px > 20, sepS = full ? (pk ? 1 : 0) : ease3(clamp01(gr / .14)), sepA = pk ? 1 : 1 - clamp01((gr - .72) / .22);
-  if (sepS > 0 && sepA > 0) {     // 꽃받침 (꽃잎 수에 맞춰 바깥 꽃잎 사이사이에)
+  if (sepS > 0 && sepA > 0 && !PART) {     // 꽃받침 (꽃잎 수에 맞춰 바깥 꽃잎 사이사이에)
     g.globalAlpha = sepA; drawCalyx(g, P, sepS, gr, px, lw); g.globalAlpha = 1;
   }
   const budS = full ? 1 : ease3(clamp01((gr - .1) / .22)), cb = .26 * budS;
-  if (!full && budS > 0) {          // 꽃봉오리 속(꽃잎 사이 틈을 메움)
+  if (!full && budS > 0 && !PART) {          // 꽃봉오리 속(꽃잎 사이 틈을 메움)
     const e0 = clamp01((gr - .34) / .5);
     g.globalAlpha = 1 - clamp01((e0 - .4) / .4);
     if (g.globalAlpha > 0) { g.fillStyle = P.L[0].base; g.beginPath(); g.arc(0, 0, cb * .72, 0, TAU); g.fill(); }
@@ -1726,7 +1729,7 @@ function drawFlower(g, P, R, o) {
   // 겹꽃(3겹 이상)과 겹겹 꽃: 꽃잎을 겹마다 고리로 두르지 않고, 장미·동백·국화처럼 137.5°(황금각)씩 돌며 나선으로 한 장씩 붙인다
   const SP = !P.fused && (P.many || P.layers >= 3), NT = P.count * P.layers;
   let lastBand = 0;
-  for (let k = 0; k < (SP ? NT : P.layers); k++) {
+  for (let k = 0; k < (SP ? NT : P.layers); k++) { if (OC || (OP && k !== OP[0])) continue;
     let Ly = P.L[k], kf = k, top = k === P.layers - 1, band = k;
     if (SP) {    // 바깥(0)에서 안쪽으로: 길이·빛깔이 끊김 없이 이어지는 꽃잎 한 장
       kf = k / (NT - 1) * (P.layers - 1);
@@ -1741,7 +1744,7 @@ function drawFlower(g, P, R, o) {
     const len = cLen + (Ly.len - cLen) * es, wid = cWid + (Ly.wmax - cWid) * es, twist = (1 - es) * 1.2;
     if (len < .004) continue;
     const newBand = band !== lastBand; lastBand = band;
-    if (SP ? (newBand && band > 0) : k > 0) {
+    if (!OP && (SP ? (newBand && band > 0) : k > 0)) {
       const sh = g.createRadialGradient(0, 0, 0, 0, 0, len * 1.14);
       sh.addColorStop(0, 'rgba(0,0,0,.34)'); sh.addColorStop(1, 'rgba(0,0,0,0)');
       g.fillStyle = sh; g.beginPath(); g.arc(0, 0, len * 1.14, 0, TAU); g.fill();
@@ -1769,8 +1772,8 @@ function drawFlower(g, P, R, o) {
     // 그래서 첫 꽃잎 몇 장(SK)을, 마지막 꽃잎들과 겹치는 자리에서만 무늬까지 한 번 더 위에 그린다.
     // (꽃잎이 덜 벌어져 넓게 겹칠 때는 두세 장 건너까지 겹치므로, 반쪽 부채꼴이 아니라 실제로 덮은 꽃잎 모양대로 오린다)
     const seam = !FU && !SP && P.count >= 5, SK = seam ? Math.min(Math.floor((P.count - 1) / 2), 3) : 0;
-    for (let n = 0; n < (SP ? 1 : P.count + SK); n++) {
-      g.save(); if (GF) g.transform(GF[0], GF[1], GF[2], GF[3], 0, 0); g.rotate(Ly.rot + n * step + twist);
+    for (let n = 0; n < (SP ? 1 : P.count + SK); n++) { if (OP && n !== OP[1]) continue;
+      g.save(); if (GF) g.transform(GF[0], GF[1], GF[2], GF[3], 0, 0); g.rotate(OP ? 0 : Ly.rot + n * step + twist);
       if (n >= P.count) {
         const j = n - P.count, cp = new Path2D();
         for (let m = P.count - SK + j; m < P.count; m++) { const M = new DOMMatrix().rotateSelf((m - n) * step * 180 / Math.PI), Jm = jit(k, m); cp.addPath(pathOf(m), Jm ? M.multiplySelf(Jm) : M); }
@@ -1780,7 +1783,7 @@ function drawFlower(g, P, R, o) {
       else if (!FU && P.shape === 'ruffle' && px > 40) path = petalPath(len, wid, P, null, mix(P.seed, k * 131 + (SP ? 0 : n % P.count)));   // 손맛이 꺼진 거리에서도 물결은 장마다 다르게
       if (FU && G.h > 0) { path = n ? new Path2D() : path0; if (n) path.addPath(path0, new DOMMatrix().rotateSelf(-n * step * 180 / Math.PI)); }   // 갈래가 제각각이니 돌린 자리에서도 같은 테두리로 오린다
       if (!FU) {
-        if (px > 60 && (P.count > 1 || SP)) {   // 얇은 꽃잎이 아래 꽃잎에 드리운 옅은 그늘(앞 꽃잎 쪽으로) — 두께 대신 그늘로 겹을 읽히게
+        if (!OP && px > 60 && (P.count > 1 || SP)) {   // 얇은 꽃잎이 아래 꽃잎에 드리운 옅은 그늘(앞 꽃잎 쪽으로) — 두께 대신 그늘로 겹을 읽히게
           const sd = wid * (SP ? .26 : .2);   // 여러 겹 옅게 포개어 가장자리가 번진 그늘로
           const fine6 = px > 200;   // 가까울수록 곱게(여섯 겹), 아니면 세 겹으로 가볍게
           g.fillStyle = fine6 ? 'rgba(12,6,24,.022)' : 'rgba(12,6,24,.04)';
@@ -2095,11 +2098,11 @@ function drawFlower(g, P, R, o) {
     }
   }
   g.globalAlpha = 1;
-  if (o.dew && px > 130 && gr > .45) drawDew(g, P, clamp01((gr - .45) / .2), o.t, full ? 1 : .55 + .45 * ease3(clamp01((gr - .34) / .6)));   // 피어나는 동안에도 맺혀 구른다
+  if (!PART && o.dew && px > 130 && gr > .45) drawDew(g, P, clamp01((gr - .45) / .2), o.t, full ? 1 : .55 + .45 * ease3(clamp01((gr - .34) / .6)));   // 피어나는 동안에도 맺혀 구른다
   const cs = full ? 1 : P.cType === 'heart' ? ease3(clamp01((gr - .15) / .6)) : ease3(clamp01((gr - .6) / .3));   // 카네이션은 한가운데 주름 꽃잎도 처음부터 함께 부푼다
-  if (P.tuft && px > 40 && cs > 0 && P.tuft.kind === 'ring') drawTuft(g, P, cs, lw, px);
-  if (cs > 0) drawCenter(g, P, cs, lw, px);
-  if (P.tuft && P.cType !== 'cushion' && px > 40 && cs > 0 && P.tuft.kind === 'brush') drawTuft(g, P, cs, lw, px);
+  if (!OP && P.tuft && px > 40 && cs > 0 && P.tuft.kind === 'ring') drawTuft(g, P, cs, lw, px);
+  if (!OP && cs > 0) drawCenter(g, P, cs, lw, px);
+  if (!OP && P.tuft && P.cType !== 'cushion' && px > 40 && cs > 0 && P.tuft.kind === 'brush') drawTuft(g, P, cs, lw, px);
   g.restore();
 }
 
