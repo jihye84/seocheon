@@ -234,11 +234,6 @@ body:has(#nextMenu.on) #mythBtn{opacity:0}
 #nextMenu #nmTour{border:0;background:linear-gradient(180deg,#f6e2b6,#e4bf7a);color:#1c1408;font-weight:700}
 #nextMenu #nmHearts{color:#ffb3c4;border-color:rgba(255,179,196,.5)}
 #nextMenu #nmStay{border:0;background:none;color:var(--dim);min-height:38px;text-decoration:underline;text-underline-offset:4px}
-#tourMenu div{display:grid;grid-template-columns:1fr 1fr;gap:.45em}
-#tourMenu button{min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);font:inherit;cursor:pointer;padding:0 10px}
-#tourMenu #tmGo{grid-column:1/-1;border:0;background:linear-gradient(180deg,#f6e2b6,#e4bf7a);color:#1c1408;font-weight:700}
-#tourMenu #tmStop{grid-column:1/-1;border:0;background:none;color:var(--dim);min-height:38px;text-decoration:underline;text-underline-offset:4px}
-#tourMenu #tmHeart.on{color:#ffb3c4;border-color:rgba(255,179,196,.6)}
 #story{position:fixed;inset:0;z-index:30;background:#04050f;transition:opacity 1s ease}
 #story.out{opacity:0;pointer-events:none}
 #story canvas{position:absolute;inset:0}
@@ -252,6 +247,25 @@ body:has(#nextMenu.on) #mythBtn{opacity:0}
 /* 꽃감관의 권한: 꽃 감상(저절로 넘어가며 피어나는 꽃), 꽃밭 통계 */
 body.tour #panel,body.tour #hud,body.tour #corner,body.tour #guide,body.tour #hint{opacity:0!important;pointer-events:none!important;transition:opacity .8s}
 body.tour #panel{transition:none!important;visibility:hidden}   /* 꽃구경이 시작되며 카드가 첫 꽃으로 바뀌는 순간이 비치지 않게 곧장 감춘다 */
+/* 꽃구경 멈춤 카드: 꽃 카드와 같은 생김새(누구의 꽃 ♡ · 이름 · 꽃말) + 깔끔한 단추 두 줄 + 금빛 이어가기 */
+#tourMenu{top:auto!important;bottom:max(12px,env(safe-area-inset-bottom));width:min(94vw,25em)!important;padding:14px 16px 16px!important;border-radius:22px!important;text-align:left!important}
+#tourMenu .tmHead{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:-4px -6px 0 0}
+#tourMenu #tmOwner{color:var(--dim);font-size:.92em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tourMenu #tmHeart{flex:none;width:44px;height:44px;border:0;background:none;color:var(--dim);font-size:1.45em;line-height:1;cursor:pointer;padding:0}
+#tourMenu #tmHeart.on{color:#ff9fb5}
+#tourMenu h3{margin:.05em 0 .25em;font-family:'Gowun Batang','Nanum Myeongjo',serif;font-weight:700;color:var(--gold);font-size:1.55em;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tourMenu #tmMotto{margin:0 0 .7em;color:var(--ink);line-height:1.5;white-space:pre-line}
+#tourMenu #tmHint{margin:-.35em 0 .7em;color:var(--faint);font-size:.86em}
+#tourMenu .tmBtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#tourMenu .tmBtns button{min-height:46px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:inherit;cursor:pointer;padding:0 10px;white-space:nowrap}
+#tourMenu .tmBtns button:hover{background:rgba(255,255,255,.11)}
+#tourMenu .tmBtns .wide{grid-column:1/-1}
+#tourMenu #tmGo{grid-column:1/-1;border:0;background:linear-gradient(180deg,#f6e2b6,#e4bf7a);color:#1c1408;font-weight:700;min-height:50px;margin-top:2px}
+body.tpause #tourCap{opacity:0!important;transition:opacity .3s}
+/* 가로로 넓은 화면(PC·눕힌 폰): 멈춤 카드는 오른쪽에 서고, 꽃은 왼쪽 빈자리 가운데에 */
+@media (orientation:landscape) and (min-width:640px){#tourMenu{left:auto!important;right:max(16px,env(safe-area-inset-right));top:50%!important;bottom:auto;transform:translate(0,calc(-50% + 6px))!important;width:min(42vw,23em)!important} #tourMenu.on{transform:translate(0,-50%)!important}}
+@media (orientation:landscape) and (max-height:430px){#tourMenu{padding:10px 14px 12px!important} #tourMenu #tmMotto{display:none} #tourMenu #tmHint{display:none} #tourMenu h3{font-size:1.2em;margin-bottom:.4em} #tourMenu .tmBtns{gap:6px} #tourMenu .tmBtns button{min-height:38px} #tourMenu #tmGo{min-height:42px}}   /* 멈춘 동안 아래 자막은 카드가 대신한다 */
+@media (max-height:600px){#tourMenu #tmMotto{margin-bottom:.45em} #tourMenu .tmBtns button{min-height:42px} #tourMenu #tmGo{min-height:44px} #tourMenu h3{font-size:1.35em}}
 #tourCap{position:fixed;z-index:8;left:50%;bottom:max(26px,env(safe-area-inset-bottom));transform:translateX(-50%);text-align:center;pointer-events:none;
   opacity:0;transition:opacity 1.2s;color:var(--ink);text-shadow:0 0 12px rgba(6,8,24,.95),0 0 4px rgba(6,8,24,.95);width:min(92vw,34em);line-height:1.55}
 #tourCap.on{opacity:1}
@@ -402,7 +416,7 @@ body.narrow #hint{top:auto;bottom:auto;top:calc(max(12px,env(safe-area-inset-top
 <div id="toast"></div>
 <div id="v3d" role="dialog" aria-label="3D로 피어나는 꽃" aria-hidden="true"><div id="v3dStage"><div id="v3dWait">꽃봉오리를 준비하고 있어요…</div><div id="v3dTop"><button id="v3dClose" type="button" aria-label="꽃밭으로">✕</button><button id="v3dIn" type="button" aria-label="가까이">+</button><button id="v3dOut" type="button" aria-label="멀리">−</button></div></div><div id="v3dInfo"><h2 id="v3dName"></h2><p id="v3dMotto"></p><div id="v3dLoc"></div><div id="v3dBar"><button id="v3dAgain" class="main" type="button">다시 피우기</button><button id="v3dSave" type="button">이미지 저장</button><button id="v3dBack" type="button">꽃밭으로</button></div></div></div>
 <div id="invite" role="status"><p id="inviteText"></p><div><button id="inviteGo" type="button">찾으러 가기</button><button id="inviteNo" type="button">나중에</button></div></div>
-<div id="nextMenu" role="dialog" aria-label="이제 무엇을 할까요"><p>이제 어디로 가 볼까요?</p><div><button id="nmTour" type="button">꽃구경 하기</button><button id="nmMine" type="button">내 꽃 찾기</button><button id="nmHearts" type="button" hidden>♥ 담은 꽃 거닐기</button><button id="nmStay" type="button">혼자 둘러보기</button></div></div><div id="tourCap" aria-live="off"></div><div id="tourMenu" role="dialog" aria-label="꽃구경 잠시 멈춤"><p>잠시 멈췄어요</p><div><button id="tmGo" type="button">꽃구경 이어가기</button><button id="tmHeart" type="button">♡ 마음에 담기</button><button id="tmMine" type="button">내 꽃 찾기</button><button id="tm3d" type="button" hidden>✿ 3D로 피워 보기</button><button id="tmStop" type="button">꽃구경 마치고 이 꽃 보기</button></div></div>
+<div id="nextMenu" role="dialog" aria-label="이제 무엇을 할까요"><p>이제 어디로 가 볼까요?</p><div><button id="nmTour" type="button">꽃구경 하기</button><button id="nmMine" type="button">내 꽃 찾기</button><button id="nmHearts" type="button" hidden>♥ 담은 꽃 거닐기</button><button id="nmStay" type="button">혼자 둘러보기</button></div></div><div id="tourCap" aria-live="off"></div><div id="tourMenu" role="dialog" aria-label="꽃구경 잠시 멈춤"><div class="tmHead"><span id="tmOwner"></span><button id="tmHeart" type="button" aria-label="마음에 담기">♡</button></div><h3 id="tmName"></h3><p id="tmMotto"></p><p id="tmHint">둘레의 꽃을 누르면 그 꽃을 볼 수 있어요</p><div class="tmBtns"><button id="tm3d" type="button" hidden>✿ 3D로 피워 보기</button><button id="tmSave" type="button">이미지 저장</button><button id="tmMine" type="button">내 꽃 보러 가기</button><button id="tmStop" type="button">꽃구경 마치기</button><button id="tmGo" type="button">꽃구경 이어가기</button></div></div>
 <div id="hearts" role="dialog" aria-label="마음에 담은 꽃"><div id="heartsBox"><h2>♥ 마음에 담은 꽃</h2><p class="sub" id="heartsSub"></p><p class="sub" id="heartsNote" hidden></p><div id="heartsGrid"></div><p id="heartsEmpty" hidden>아직 담은 꽃이 없어요.<br>꽃구경 중 화면을 누르고<br>♡ 마음에 담기를 눌러 보세요.</p><div id="heartsNav"><button id="heartsPrev" type="button" aria-label="앞 쪽">‹</button><span id="heartsPg"></span><button id="heartsNext" type="button" aria-label="뒤 쪽">›</button></div><div id="heartsBar"><button id="heartsWalk" type="button">담은 꽃만 거닐기</button><button id="heartsClose" type="button">닫기</button></div></div></div><div id="stats" role="dialog" aria-label="서천꽃밭 통계"><div id="statsBox"><h2>꽃밭 통계</h2><dl id="statsList"></dl><div id="statsCol"></div><p id="statsNote"></p><button id="statsClose" type="button">닫기</button></div></div>
 
 <script>
@@ -3648,10 +3662,10 @@ function stopTour(keep) {
   if (!tourOn) return;
   const sel = tourSel || tourTarget || focus;
   tourResume = keep && sel && (tourList || tourLeft > 0) ? { at: [sel.i, sel.j], list: tourList, idx: tourIdx, left: tourLeft, since: tourSinceKnown, gap: tourKnownGap, seen: tourSeen.slice(), dir: tourDir } : null;
-  tourPaused = false; tourSel = null; selPan = null; tourReturning = false; $('tourMenu').classList.remove('on'); tourList = null;
+  tourPaused = false; tourSel = null; selPan = null; tourReturning = false; $('tourMenu').classList.remove('on'); document.body.classList.remove('tpause'); tourList = null;
   tourOn = false; document.body.classList.remove('tour'); $('tourCap').classList.remove('on');
   try { tourLock && tourLock.release(); } catch (e) { } tourLock = null;
-  const at = focus ? [focus.i, focus.j] : null;
+  const at = keep && sel ? [sel.i, sel.j] : focus ? [focus.i, focus.j] : null;   // 고른 꽃에서 마쳤으면 그 꽃 카드로
   tourSp = tourPrev = tourTarget = selSp = null; refreshSpecials(); anim = null;
   requestAnimationFrame(() => { measureStage(); if (at) focusCell(at[0], at[1]); });
 }
@@ -3681,11 +3695,12 @@ function syncHearts(delay = 1500) {
 }
 function tmSync() {
   const tg = tourSel || tourTarget, on = hearted(heartKey(tg));
-  $('tmHeart').textContent = on ? '♥ 마음에 담은 꽃' : tourSel ? '♡ 고른 꽃 담기' : '♡ 마음에 담기'; $('tmHeart').classList.toggle('on', on);
   const P = tg && (tg.P || (tg.sp && tg.sp.P) || cellP(tg.i, tg.j, tg.seed));
-  $('tourMenu').querySelector('p').textContent = tourSel ? `고른 꽃 · ${tg.sp && tg.sp.kind === 'myth' ? tg.sp.name : describe(P).name}` : '잠시 멈췄어요.\n둘레의 꽃을 눌러 고를 수도 있어요';
+  const sp = tg && (tg.sp || (tg.kind && tg.kind !== 'tour' ? tg : null)), kind = sp ? sp.kind : 'field';
+  $('tmHeart').textContent = on ? '♥' : '♡'; $('tmHeart').classList.toggle('on', on); $('tmHeart').setAttribute('aria-label', on ? '마음에 담은 꽃' : '마음에 담기');
+  if (P) { const D = describe(P); $('tmOwner').textContent = (tourSel ? '고른 꽃 · ' : '') + ownerLine(kind, sp); $('tmName').textContent = kind === 'myth' ? sp.name : D.name; $('tmMotto').textContent = D.motto.join('\n'); }
   $('tmMine').textContent = user ? '내 꽃 보러 가기' : '내 꽃 찾기';
-  $('tm3d').hidden = !(P && can3D(P));
+  $('tm3d').hidden = !(P && can3D(P)); $('tmSave').classList.toggle('wide', $('tm3d').hidden);
 }
 function drawTourSel() {   // 고른 꽃에 조명: 둘레는 살며시 어두워지고, 그 꽃만 따스한 빛을 받는다
   const c = tourSel, [x, y] = screenOf(c.cx, c.cy), r = c.size * cam.ppu * .56, k = Math.min(1, (now - (c.at || 0)) / .7), a = .55 + .2 * Math.sin(now * 2.4);
@@ -3711,14 +3726,25 @@ function selectFlower(h) {
     // 멈춤 창 아래와 자막 위 사이의 빈자리 한가운데로
     const P = (h.sp && h.sp.P) || cellP(h.i, h.j, h.seed); playMelody(P, .85, .15);
     tourCaption(h.sp && h.sp.kind !== 'tour' ? h.sp : { kind: 'field', P, seed: h.seed, i: h.i, j: h.j });   // 자막도 고른 꽃으로
-    const mb = $('tourMenu').getBoundingClientRect().bottom, ct = $('tourCap').getBoundingClientRect().top, ty = (mb + ct) / 2;
-    panTo(h.cx, h.cy - (ty - stg.y) / cam.ppu, 1.1);
+    tmPan(h, 1.1);
   } else { if (pauseCam) panTo(pauseCam[0], pauseCam[1], .9); capBack(); }
 }
-function pauseTour() { if (!tourOn || tourPaused) return; tourPaused = true; pauseAt = now; pauseCam = [cam.x, cam.y]; selPan = null; capWasOn = $('tourCap').classList.contains('on'); tmSync(); $('tourMenu').classList.add('on'); }
+function pauseTour() {
+  if (!tourOn || tourPaused) return; tourPaused = true; pauseAt = now; pauseCam = [cam.x, cam.y]; selPan = null; capWasOn = $('tourCap').classList.contains('on'); tmSync();
+  const nh = store.get('tmHintN', 0); $('tmHint').hidden = nh >= 3; store.set('tmHintN', nh + 1);   // 둘레 꽃 고르기 안내는 처음 세 번만
+  $('tourMenu').classList.add('on'); document.body.classList.add('tpause');
+  // 카드에 가리지 않게: 꽃 앞에 멈춘 것이면 그 꽃을 카드 위 빈자리 가운데로 살며시 옮긴다(날아가던 중이면 그대로)
+  const flying = anim && now < anim.t0 + anim.dur;
+  if (!flying && tourTarget) requestAnimationFrame(() => { if (tourPaused && !tourSel) tmPan(tourTarget, .7); });
+}
+function tmFree() {   // 멈춤 카드에 가리지 않는 빈자리의 가운데(화면 좌표): 카드가 아래면 그 위, 카드가 오른쪽이면 그 왼쪽
+  const r = $('tourMenu').getBoundingClientRect(), hb = $('hud') ? Math.max(0, $('hud').getBoundingClientRect().bottom) : 0;
+  return r.left > W * .45 ? [r.left / 2, H / 2] : [W / 2, (hb + r.top) / 2];
+}
+const tmPan = (c, dur) => { const [fx, fy] = tmFree(); panTo(c.cx - (fx - stg.x) / cam.ppu, c.cy - (fy - stg.y) / cam.ppu, dur); };
 function resumeTour() {
   if (!tourPaused) return;
-  $('tourMenu').classList.remove('on'); if (tourSel) capBack(); tourSel = null; if (selSp) { selSp = null; refreshSpecials(); }
+  $('tourMenu').classList.remove('on'); document.body.classList.remove('tpause'); if (tourSel) capBack(); tourSel = null; if (selSp) { selSp = null; refreshSpecials(); }
   tourPaused = false; selPan = null; tourReturning = false;
   const d = now - pauseAt, flying = anim && now - d < anim.t0 + anim.dur;
   if (flying && !pauseCam) { anim.t0 += d; return; }
@@ -3750,6 +3776,7 @@ addEventListener('pointerdown', e => {
 }, true);
 addEventListener('keydown', e => { if (!tourOn || v3dOn) return; e.stopPropagation(); if (e.key === 'Escape') stopTour(); else if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); tourPaused ? resumeTour() : pauseTour(); } }, true);
 $('tmGo').onclick = () => resumeTour();
+$('tmSave').onclick = () => { const tg = tourSel || tourTarget; if (!tg) return; const P = tg.P || (tg.sp && tg.sp.P) || cellP(tg.i, tg.j, tg.seed), sp = tg.sp || (tg.kind && tg.kind !== 'tour' ? tg : null); savePNG({ kind: sp ? sp.kind : 'field', sp, P, i: tg.i, j: tg.j }); };
 $('tmHeart').onclick = () => {
   const sp = tourSel || tourTarget, k = heartKey(sp); if (!k) return;
   const h = hearts(), on = hearted(k); h[k] = on ? { i: sp.i, j: sp.j, t: Date.now(), d: 1 } : { i: sp.i, j: sp.j, t: Date.now() }; store.set('hearts', h); tmSync(); syncHearts();
@@ -4716,7 +4743,7 @@ async function save3D() {
   g.fillStyle = '#6f7796'; g.font = '400 24px "Gowun Batang", serif'; g.fillText(loc || '서천꽃밭', 540, 1280);
   downloadCanvas(c, `서천꽃밭_${(kind === 'myth' || kind === 'user' || kind === 'friend' || kind === 'tag') && sp && sp.name ? sp.name : '꽃'}_3D.png`);
 }
-async function savePNG() {
+async function savePNG(over) {
   try { await document.fonts.load('700 60px "Gowun Batang"'); } catch (e) { }
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const g = c.getContext('2d');
   g.textAlign = 'center';
@@ -4734,7 +4761,8 @@ async function savePNG() {
     g.fillStyle = '#6f7796'; g.font = '400 24px "Gowun Batang", serif'; g.fillText('서천꽃밭 · jihye84.github.io/seocheon', 540, 1270);
     return downloadCanvas(c, `서천꽃밭_${friend.name}_${user.name}.png`);
   }
-  const k = focus.kind, sp = focus.sp, P = focusP(), D = describe(P);
+  const O = over || { kind: focus.kind, sp: focus.sp, P: focusP(), i: focus.i, j: focus.j };   // over: 꽃구경 멈춤 카드에서 저장할 때
+  const k = O.kind, sp = O.sp, P = O.P, D = describe(P);
   pngBase(g, 1080, 1350, P.seed, P.hue);
   pngFlower(g, P, 540, 520, 320, k === 'myth' ? sp.glow : glowOf(P));
   g.fillStyle = '#a4abc6'; g.font = '400 36px "Gowun Batang", serif';
@@ -4743,8 +4771,8 @@ async function savePNG() {
   g.fillStyle = '#eadcbe'; g.font = '400 34px "Gowun Batang", serif';
   D.motto.forEach((l, n) => g.fillText(l, 540, 1145 + n * 48));
   g.fillStyle = '#6f7796'; g.font = '400 24px "Gowun Batang", serif';
-  g.fillText(`서천꽃밭 ${focus.i + 1000}번째 이랑 · ${focus.j + 1000}번째 자리`, 540, 1280);
-  downloadCanvas(c, `서천꽃밭_${k === 'myth' ? sp.name : sp ? sp.name : '꽃'}.png`);
+  g.fillText(`서천꽃밭 ${O.i + 1000}번째 이랑 · ${O.j + 1000}번째 자리`, 540, 1280);
+  downloadCanvas(c, `서천꽃밭_${k === 'myth' ? sp.name : sp && sp.name ? sp.name : '꽃'}.png`);
 }
 
 /* 카톡 프사용: 정사각형, 꽃이 원 안에 꽉 차게. '서천꽃밭'은 원으로 잘리면 보이지 않는 오른쪽 아래 귀퉁이에 작게 */
