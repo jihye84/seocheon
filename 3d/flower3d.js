@@ -558,6 +558,7 @@ function buildFlower(P) {
 
   /* ---------- 2D에만 있던 꾸밈을 3D로: 술 다발 · 술 고리 · 이슬 ---------- */
   let tuftG = null, ringG = null;
+  const wallC = new Map(), wallR = z => { const key = Math.round(z * 200); if (!wallC.has(key)) wallC.set(key, radiusAtA(Math.max(0, key / 200), 1)); return wallC.get(key); };   // 다 핀 꽃의 그 높이 안쪽 꽃잎 벽 반지름(가장 좁은 각도)
   if (P.tuft && P.tuft.kind === 'brush') {   // 엉겅퀴처럼 꽃심에서 솔처럼 촘촘히 솟은 술: 가운데는 곧게, 바깥은 비스듬히, 끝에 꽃밥
     const T = P.tuft, n = T.F.length, c0 = col(T.c[0]), c1 = col(T.c[1]);
     const fg = new THREE.CylinderGeometry(0.55, 1, 1, 5, 4, true); fg.translate(0, 0.5, 0); fg.rotateX(Math.PI / 2);   // 밑동에서 위(z)로 길이 1
@@ -567,9 +568,17 @@ function buildFlower(P) {
     const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), up = new THREE.Vector3(0, 0, 1), D = new THREE.Vector3(), S = new THREE.Vector3(), Pp = new THREE.Vector3(), Cc = new THREE.Color();
     T.F.forEach(([a, L, o, tw], k) => {
       const jr = (mix(P.seed + k, 0x7a11) % 1000) / 1000, r0 = o * rd * 0.88, u = r0 / rd;
-      const lean = Math.asin(Math.min(0.95, 0.35 + 0.6 * o)) * (0.85 + jr * 0.3), a2 = a + tw * 0.3, len = L * (0.85 + jr * 0.3) * 0.9;
-      D.set(Math.sin(lean) * Math.cos(a2), -Math.sin(lean) * Math.sin(a2), Math.cos(lean)); Q.setFromUnitVectors(up, D);
-      Pp.set(Math.cos(a) * r0, -Math.sin(a) * r0, hd * Math.pow(Math.max(0, 1 - u * u), 0.8) - 0.004);
+      let lean = Math.asin(Math.min(0.95, 0.35 + 0.6 * o)) * (0.85 + jr * 0.3), len = L * (0.85 + jr * 0.3) * 0.9;
+      const a2 = a + tw * 0.3, z0 = hd * Math.pow(Math.max(0, 1 - u * u), 0.8) - 0.004;
+      Pp.set(Math.cos(a) * r0, -Math.sin(a) * r0, z0);
+      // 술은 꽃잎 잔 안에만: 술대 가운데·끝이 그 높이 안쪽 꽃잎 벽보다 안쪽에 있도록 기울기(모자라면 길이)를 줄인다 — 꽃잎 틈·꽃받침 쪽으로 새어 나오지 않게
+      for (let it = 0; it < 24; it++) {
+        D.set(Math.sin(lean) * Math.cos(a2), -Math.sin(lean) * Math.sin(a2), Math.cos(lean));
+        const ok = [0.5, 1].every(f => { const x = Pp.x + D.x * len * f, y = Pp.y + D.y * len * f, z = Pp.z + D.z * len * f; return Math.hypot(x, y) < 0.85 * wallR(z); });
+        if (ok) break;
+        if (lean > 0.05) lean *= 0.85; else len *= 0.85;
+      }
+      Q.setFromUnitVectors(up, D);
       M.compose(Pp, Q, S.set(0.0026, 0.0026, len)); fib.setMatrixAt(k, M); fib.setColorAt(k, Cc.setScalar(0.85 + jr * 0.3));
       const ar = o > 0.12 ? 0.006 + jr * 0.004 : 0;
       M.compose(Pp.clone().addScaledVector(D, len), Q, S.set(ar, ar, ar * 1.6)); tip.setMatrixAt(k, M);
@@ -581,26 +590,22 @@ function buildFlower(P) {
     const T = P.tuft, cols = T.c.map(col), bands = [0.28, 0.5];
     // 다 핀 꽃잎 윗면 높이: 각도마다 모든 겹 꽃잎 몸매 가운데 가장 높은 곳, 술은 그 위에 살짝 떠서 눕는다
     const eB0 = eB; eB = 1;
-    const kfs = [...new Set(specs.map(q => +q.kfn.toFixed(3)))];
-    const NA = 96, lines = new Map();   // 각도를 96칸으로 나눠 칸마다 몸매 선을 한 번만 셈한다(만드는 시간 절약)
-    const zTop = (a, r) => {
-      const bi = ((Math.round(a / TAU * NA) % NA) + NA) % NA;
-      let L = lines.get(bi);
-      if (!L) { const aa = bi / NA * TAU, dphi = TILT * tiltW(aa), dkap = 0.18 * kapW(aa); L = kfs.map(kf => { const q = []; for (let i = 0; i <= 40; i++) q.push(profile(i / 40 * 1.15, 1, kf, dphi, dkap)); return q; }); lines.set(bi, L); }
-      let best = -1;
-      for (const q of L) for (let i = 1; i < q.length; i++) { const p0 = q[i - 1], p = q[i]; if ((p0[0] - r) * (p[0] - r) <= 0) { const w = (r - p0[0]) / ((p[0] - p0[0]) || 1); best = Math.max(best, lerp(p0[1], p[1], w)); break; } }
-      return best < 0 ? 0.05 : best;
-    };
     const pos = [], clr = [], idx = []; let base = 0;
     const NSEG = 12, RAD = 0.0024, RS = 4;
     // 술 끝은 그 각도 바깥 꽃잎 끝 안쪽까지만 — 꽃잎 밖 허공으로 삐져나가지 않게
     const rEdge = a => { const dphi = TILT * tiltW(a), dkap = 0.18 * kapW(a); return profile(Math.max(0.2, P.L[0].len - xs), 1, 0, dphi, dkap)[0]; };
+    // 술은 가장 안쪽 겹 꽃잎의 윗면(안쪽 면)을 따라 밑동에서부터 눕는다 — 꽃잎 몸매에 법선 방향으로 살짝 띄워, 꽃잎 벽 밖(꽃받침 쪽)으로는 절대 나가지 않게
+    const kfI = innermost.kfn;
     for (const [a, L0, wv, ph] of T.F) {
-      const r0 = rd * 1.02, pts = [], L = Math.max(r0 + 0.05, Math.min(L0, rEdge(a) * 0.82));
+      const dphi = TILT * tiltW(a), dkap = 0.18 * kapW(a), L = Math.min(L0, rEdge(a) * 0.82), pts = [];
+      let sL = 0.05; while (sL < 1.2 && profile(sL, 1, kfI, dphi, dkap)[0] < L) sL += 0.01;
       for (let z = 0; z <= NSEG; z++) {
-        const u = z / NSEG, d = r0 + (L - r0) * u, off = wv * Math.sin(u * 9 + ph) * u;
-        const x = Math.cos(a) * d - Math.sin(a) * off, y = Math.sin(a) * d + Math.cos(a) * off, aa = Math.atan2(y, x);
-        pts.push(new THREE.Vector3(x, -y, zTop(aa, Math.hypot(x, y)) + maxOff + 0.012 + 0.01 * Math.sin(Math.PI * u)));
+        const u = z / NSEG, sv = 0.015 + (sL - 0.015) * u;
+        const [rv, zv] = profile(sv, 1, kfI, dphi, dkap), [r1, z1] = profile(sv + 0.01, 1, kfI, dphi, dkap), [r2, z2] = profile(Math.max(0, sv - 0.01), 1, kfI, dphi, dkap);
+        let nr = -(z1 - z2), nz = r1 - r2; const nl = Math.hypot(nr, nz) || 1; nr /= nl; nz /= nl;
+        const dd = maxOff + 0.012 + 0.008 * Math.sin(Math.PI * u), rr = rv + nr * dd, zz = zv + nz * dd;
+        const aa = a + wv * Math.sin(u * 9 + ph) * u / Math.max(rr, 0.02);
+        pts.push(new THREE.Vector3(Math.cos(aa) * rr, -Math.sin(aa) * rr, zz));
       }
       const tg = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), NSEG * 2, RAD, RS, false), tp = tg.attributes.position, tu = tg.attributes.uv;
       for (let v = 0; v < tp.count; v++) {
@@ -662,7 +667,7 @@ function buildFlower(P) {
     eB = eOf(t, 0);
     shapePetals(t); if (shapeSepals) shapeSepals(t);
     const e = eOf(t, 0), br = lerp(budR * 1.05, rimR * 0.85, e);
-    if (tuftG) tuftG.scale.set(1, 1, Math.max(0.01, sstep(0.45, 0.95, t)));   // 술 다발은 꽃이 벌어지며 솟는다
+    if (tuftG) { const g1 = Math.max(0.01, sstep(0.45, 0.95, t)); tuftG.scale.setScalar(g1); }   // 술 다발은 꽃이 벌어지며 솟는다(가로·세로 함께 자라 봉오리 밖으로 삐지지 않게)
     if (ringG) { const g2 = Math.max(0.001, sstep(0.7, 1, t)); ringG.scale.set(g2, g2, 1); ringG.visible = t > 0.7; }   // 술 고리는 거의 다 핀 뒤 둥글게 펼쳐진다
     shapeBulb(e);
     // 꽃심은 그 높이의 가장 안쪽 꽃잎보다 안에 들도록 오므렸다가, 꽃잎이 벌어지는 만큼 펼친다
