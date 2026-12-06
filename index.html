@@ -1248,7 +1248,116 @@ function drawPassion(g, P, cs, lw, px) {
     g.fillStyle = sg; g.beginPath(); g.arc(c * L, s2 * L, r0 * .085, 0, TAU); g.fill();
   }
 }
-function drawCenter(g, P, cs, lw, px) {
+/* ---------- 3D와 같은 꽃심 (2D를 3D에 맞춘다) ----------
+   3D로 피울 수 있는 꽃(통꽃·국화형·톱니 주름꽃이 아닌 꽃)은 2D에서도 3D 꽃과 같은 크기·같은 꾸밈의 꽃심을 그린다.
+   크기 셈은 flower3d.js와 똑같다: 꽃잎이 돋는 둘레(rimR) + 겹 사이 띄움(maxOff) */
+const is3DShape = P => !P.fused && !P.many && P.shape !== 'frill';
+const C3 = new WeakMap();
+function c3Geo(P) {
+  let c = C3.get(P); if (c) return c;
+  const nL = P.layers, SP = nL >= 3, NT = P.count * nL;
+  const rimR = P.cType === 'stamen' ? .035 : P.cType === 'bud' ? .045 : Math.max(.045, P.cR * .8);
+  const maxOff = SP ? NT * Math.min(.0045, .14 / NT) : (nL - 1) * .026 + .016, rd = rimR + maxOff + .004;
+  c = { rimR, rd, kD: nL >= 3 ? .95 : 1, kS: nL >= 2 ? .7 : 1, budTop: Math.min(rd * .85, .1) };   // 겹이 많으면 안쪽 꽃잎이 조여 꽃심이 조금 작아진다(3D에서 잰 값)
+  C3.set(P, c); return c;
+}
+const hslOf = str => { const m = String(str).match(/hsla?\(([-\d.]+),\s*([\d.]+)%,\s*([\d.]+)%/); return m ? [+m[1], +m[2], +m[3]] : [0, 0, 50]; };
+/* 보슬보슬한 낱알 꽃심(점·고리·방석): 3D처럼 해바라기 차례로 꽃심을 가루로 덮고, 둘레는 들쭉날쭉 꽃잎 밑동 위로 넘친다.
+   가루 빛깔은 예전 2D 꽃심 그림의 그 자리에서 따 온다(3D와 같은 방법). 한 번 그려 둔 그림을 크기별로 다시 쓴다 */
+const GRAIN = new WeakMap();
+function grainSet(P) {
+  let d = GRAIN.get(P); if (d) return d;
+  const C = c3Geo(P), rd = C.rd, k = C.kD * .9, rimR = C.rimR;   // .9: 3D에서 위로 보면 안쪽 꽃잎 밑동이 꽃심 가장자리를 조금 덮는다(잰 값)
+  const S = 256, E = P.cR * 1.5, cv = document.createElement('canvas'); cv.width = cv.height = S;
+  { const g = cv.getContext('2d'); g.translate(S / 2, S / 2); g.scale(S / 2 / E, S / 2 / E); drawCenterOld(g, P, 1, 1 / 447, 447, true); }
+  const px = cv.getContext('2d').getImageData(0, 0, S, S).data; cv.width = cv.height = 1;
+  const UVF = ({ dots: .74, cushion: .76, ring: .72 }[P.cType] || 1) * rimR / rd;
+  const at = (x, y) => { const i = Math.max(0, Math.min(S - 1, Math.round(S / 2 + x * UVF / E * S / 2))), j = Math.max(0, Math.min(S - 1, Math.round(S / 2 + y * UVF / E * S / 2))), o = (j * S + i) * 4, l = .3 * px[o] + .59 * px[o + 1] + .11 * px[o + 2];
+    return [0, 1, 2].map(c => (px[o + c] + (l - px[o + c]) * .45) * .9); };   // 3D 빛 아래처럼 조금 차분하게(3D 화면에서 잰 평균빛에 맞춤)
+  const rnd = salt => (mix(P.seed >>> 0, salt) % 10007) / 10007;
+  const wave = salt => { const A = [1, .55, .3].map((w, i) => w * (.6 + .8 * rnd(salt + i))), ph = [0, 1, 2].map(i => rnd(salt + 10 + i) * TAU), sum = A[0] + A[1] + A[2];
+    return a => (A[0] * Math.cos(a + ph[0]) + A[1] * Math.cos(2 * a + ph[1]) + A[2] * Math.cos(3 * a + ph[2])) / sum; };
+  const nG = Math.round(Math.max(120, Math.min(760, (rd / .0095) ** 2))), gs = rd * Math.sqrt(1 / nG) * .95, G = [], avg = [0, 0, 0];
+  const lit = (c, dl) => c.map(v => Math.max(0, Math.min(255, v + dl * 255)));
+  for (let q = 0; q < nG; q++) {
+    const jr = (mix(P.seed >>> 0, q * 7 + 11) % 1000) / 1000 - .5, ja = (mix(P.seed >>> 0, q * 7 + 19) % 1000) / 1000 - .5, jz = (mix(P.seed >>> 0, q * 7 + 3) % 1000) / 1000 - .5;
+    const f = (q + .5) / nG, rr = Math.min(rd * .975, rd * Math.sqrt(f) * .97 + jr * gs * .4), a = q * 2.39996 + ja * gs / Math.max(rr, gs), u = rr / rd;
+    const x = rr * Math.cos(a), y = rr * Math.sin(a), c = at(x, y);
+    avg[0] += c[0]; avg[1] += c[1]; avg[2] += c[2];
+    const sz = gs * (.75 + .35 * (1 - u)) * (1 + jz * .5) * (1 - .45 * smooth(.85, 1, u));
+    G.push([x * k, y * k, sz * k, lit(c, jz * .08 + (1 - u) * .04)]);
+  }
+  const base = avg.map(v => v / nG * .8);
+  const spW = wave(1501), nS = Math.round(Math.max(120, Math.min(360, nG * .5))), SPL = [];
+  for (let q = 0; q < nS; q++) {
+    const a = (q + rnd(1600 + q) * .8) / nS * TAU, amt = .3 + .7 * (spW(a) + 1) / 2, out = -.05 + amt * Math.pow(rnd(1700 + q), 1.6) * .13;
+    const r = rd * k * (1 + out), c = at(Math.cos(a) * rd * .93, Math.sin(a) * rd * .93);
+    SPL.push([Math.cos(a) * r, Math.sin(a) * r, gs * (.6 + .4 * rnd(1900 + q)) * (1 - .4 * Math.max(0, out) / .13) * k, lit(c, (rnd(1800 + q) - .5) * .08)]);
+  }
+  d = { R: rd * k, ext: rd * k * 1.12, G, SPL, base, spr: new Map() }; GRAIN.set(P, d); return d;
+}
+function drawGrains(g, P, cs, px) {
+  const d = grainSet(P), Rp = d.ext * cs * px, rgb = c => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+  if (Rp < 3) { g.fillStyle = rgb(d.base.map(v => v * 1.15)); g.beginPath(); g.arc(0, 0, d.R * cs, 0, TAU); g.fill(); return; }
+  const B = Math.min(1024, Math.max(32, 1 << Math.ceil(Math.log2(Rp * 2 * 1.5))));   // 그림 크기 단계(2배씩)
+  let c = d.spr.get(B);
+  if (!c) {   // 낱알마다 빛은 왼쪽 위에서: 그늘 → 바탕 → 반짝임
+    c = document.createElement('canvas'); c.width = c.height = B; const q = c.getContext('2d'), sc = B / 2 / d.ext;
+    q.translate(B / 2, B / 2); q.scale(sc, sc);
+    q.fillStyle = rgb(d.base); q.beginPath(); q.arc(0, 0, d.R * .99, 0, TAU); q.fill();
+    const one = ([x, y, r, col]) => {
+      q.fillStyle = 'rgba(8,4,16,.28)'; q.beginPath(); q.arc(x + r * .22, y + r * .28, r, 0, TAU); q.fill();
+      const gr = q.createRadialGradient(x - r * .35, y - r * .4, 0, x, y, r * 1.05);
+      gr.addColorStop(0, rgb(col.map(v => Math.min(255, v * 1.18 + 18)))); gr.addColorStop(.6, rgb(col)); gr.addColorStop(1, rgb(col.map(v => v * .62)));
+      q.fillStyle = gr; q.beginPath(); q.arc(x, y, r, 0, TAU); q.fill();
+    };
+    for (const p of d.SPL) one(p);   // 넘친 가루가 먼저(꽃심 낱알 아래로)
+    for (const p of d.G) one(p);
+    if (d.spr.size > 3) d.spr.delete(d.spr.keys().next().value);
+    d.spr.set(B, c);
+  }
+  const w = d.ext * 2 * cs; g.drawImage(c, -w / 2, -w / 2, w, w);
+}
+/* 실 꽃술(3D와 같은 자리·크기): 좁은 꽃 목에서 꽃실이 솟아 갈래갈래 퍼지고, 끝에 꽃밥, 가운데 다섯 갈래 암술머리 */
+function drawStamen3(g, P, cs, lw, px) {
+  const C = c3Geo(P), k = C.kS * cs, Lin = P.L[P.L.length - 1] || P.L[0], bh = (Lin && Lin.bh) || [0, 0, 40];
+  const neck = g.createRadialGradient(0, 0, 0, 0, 0, C.rd * .75 * cs);   // 꽃 목: 꽃잎 밑동 빛이 그늘진 깊은 목구멍
+  neck.addColorStop(0, hsla(bh[0], bh[1], bh[2] * .45)); neck.addColorStop(1, hsla(bh[0], bh[1], bh[2] * .45, 0));
+  g.fillStyle = neck; g.beginPath(); g.arc(0, 0, C.rd * .75 * cs, 0, TAU); g.fill();
+  const fc = hslOf(P.c1), ac = hslOf(P.c2), tips = [];
+  for (let q = 0; q < P.cN; q++) {
+    const rz = z => (mix((P.seed ^ 0x51a7) >>> 0, q * 13 + z) % 1000) / 1000 - .5;
+    const a = q * TAU / P.cN + rz(1) * .35, reach = (.13 + rz(2) * .06) * k;
+    tips.push([a, reach]);
+  }
+  if (px * .13 * k < 2.5) {   // 멀리서: 꽃밥 빛 점 하나
+    g.fillStyle = hsla(ac[0], ac[1], ac[2]); g.beginPath(); g.arc(0, 0, .09 * k, 0, TAU); g.fill(); return;
+  }
+  g.strokeStyle = hsla(fc[0], Math.min(100, fc[1] + 5), Math.min(95, fc[2] + 12)); g.lineWidth = Math.max(lw * .8, .0084 * k); g.lineCap = 'round'; g.beginPath();
+  for (const [a, r] of tips) { g.moveTo(Math.cos(a) * .006, Math.sin(a) * .006); g.quadraticCurveTo(Math.cos(a) * r * .3, Math.sin(a) * r * .3, Math.cos(a) * r, Math.sin(a) * r); }
+  g.stroke();
+  for (const [a, r] of tips) {   // 꽃밥: 둘레 쪽으로 누운 작은 알약
+    g.save(); g.translate(Math.cos(a) * r, Math.sin(a) * r); g.rotate(a + Math.PI / 2);
+    const L = .023 * k, W = .011 * k;
+    g.fillStyle = 'rgba(8,4,16,.25)'; g.beginPath(); g.ellipse(W * .3, W * .4, L, W, 0, 0, TAU); g.fill();
+    const gr = g.createRadialGradient(-L * .3, -W * .4, 0, 0, 0, L); gr.addColorStop(0, hsla(ac[0], ac[1], Math.min(95, ac[2] + 14))); gr.addColorStop(1, hsla(ac[0], ac[1], ac[2] - 14));
+    g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, L, W, 0, 0, TAU); g.fill(); g.restore();
+  }
+  const pc = [(P.hue + 18) % 360, 55, 82];   // 암술머리: 다섯 갈래(3D와 같은 빛)
+  g.fillStyle = hsla(pc[0], pc[1], pc[2] - 30, .5); g.beginPath(); g.arc(.004 * k, .005 * k, .03 * k, 0, TAU); g.fill();
+  for (let q = 0; q < 5; q++) { const a = q * TAU / 5 + .3; g.save(); g.rotate(a); g.translate(.022 * k, 0);
+    const gr = g.createLinearGradient(-.026 * k, 0, .026 * k, 0); gr.addColorStop(0, hsla(pc[0], pc[1], pc[2] - 12)); gr.addColorStop(1, hsla(pc[0], pc[1], Math.min(96, pc[2] + 6)));
+    g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, .026 * k, .0085 * k, 0, 0, TAU); g.fill(); g.restore(); }
+  g.fillStyle = hsla(pc[0], pc[1], pc[2] - 8); g.beginPath(); g.arc(0, 0, .009 * k, 0, TAU); g.fill();
+}
+function drawCenter(g, P, cs, lw, px, part) {
+  if (!part && is3DShape(P) && !P.tuft) {
+    if (P.cType === 'dots' || P.cType === 'ring' || P.cType === 'cushion') { drawGrains(g, P, cs, px); return; }
+    if (P.cType === 'stamen') { drawStamen3(g, P, cs, lw, px); return; }
+  }
+  drawCenterOld(g, P, cs, lw, px, part);
+}
+function drawCenterOld(g, P, cs, lw, px, part) {
   if (P.tuft && P.tuft.kind === 'ring' && px > 40) { drawPassion(g, P, cs, lw, px); return; }
   let cR = P.cR * cs; const SPc = !!P.many || P.layers >= 3, r = mulberry32(P.seed ^ 0x9e37);
   if (P.cType === 'dots') {
@@ -1356,6 +1465,7 @@ function drawCenter(g, P, cs, lw, px) {
     const Lin = P.L[P.L.length - 1] || P.L[0], T0 = Lin && Lin.th ? Lin.th : [0, 0, 60], B0 = Lin && Lin.bh ? Lin.bh : T0;
     const q = .4, T = SPc ? [T0[0], T0[1] * .82, T0[2] - 8] : [B0[0] + (T0[0] - B0[0]) * q, B0[1] + (T0[1] - B0[1]) * q, B0[2] + (T0[2] - B0[2]) * q];   // 겹꽃은 안쪽 꽃잎 끝빛에서 조금만 짙게   // 둘레 꽃잎 밑동 빛에 가깝게(꽃심이 떠 보이지 않게)
     cR *= SPc ? .78 : .9;
+    if (!part && is3DShape(P) && !P.tuft) cR = c3Geo(P).budTop * cs;   // 3D처럼 귤꼭지만 한 작은 봉오리
     // 라넌큘러스·달리아의 덜 핀 속처럼 반들반들한 형광 연두: 둘레 꽃잎과 같은 빛이면 묻히고, 다른 빛이면 따로 노니 — 아예 생기 도는 연두로
     const LIME = [80 + (P.seed % 9), 62, 54];   // 플라스틱처럼 쨍하지 않게: 어린 잎의 생기 도는 연두
     const FC = [T0[0], Math.max(P.pal === 6 ? 20 : 48, Math.min(92, T0[1] + 10)), Math.max(38, Math.min(60, T0[2] - 4))];   // 옅은 꽃이라도 속 꽃잎은 살이 차게(우윳빛이면 얇은 허물처럼 보인다)   // 그 꽃의 주된 빛(맨 안쪽 겹 끝빛)
@@ -1754,6 +1864,9 @@ function drawFlower(g, P, R, o) {
   // 겹꽃(3겹 이상)과 겹겹 꽃: 꽃잎을 겹마다 고리로 두르지 않고, 장미·동백·국화처럼 137.5°(황금각)씩 돌며 나선으로 한 장씩 붙인다
   const SP = !P.fused && (P.many || P.layers >= 3), NT = P.count * P.layers;
   let lastBand = 0;
+  // 꽃잎 투명도: 3D와 같게 — 무늬가 소박하고 윤기 없는 꽃은 93%, 나머지는 97% (3D로 피울 수 있는 꽃만)
+  const SHEER = !P.gloss && !P.breaker && !P.eye && !P.spots && !P.net && !P.fuzz;
+  const GAp = g.globalAlpha * (PART || !is3DShape(P) ? 1 : SHEER ? .93 : .97); g.globalAlpha = GAp;
   for (let k = 0; k < (SP ? NT : P.layers); k++) { if (OC || (OP && k !== OP[0])) continue;
     let Ly = P.L[k], kf = k, top = k === P.layers - 1, band = k;
     if (SP) {    // 바깥(0)에서 안쪽으로: 길이·빛깔이 끊김 없이 이어지는 꽃잎 한 장
@@ -1868,7 +1981,7 @@ function drawFlower(g, P, R, o) {
           }
           g.save(); g.clip(path); g.fillStyle = P.starCol;
           for (const [wk, al] of px > 60 ? [[1.3, .3], [1, .4], [.7, .5]] : [[1, 1]]) {
-            g.globalAlpha = al; g.beginPath();
+            g.globalAlpha = GAp * (al); g.beginPath();
             C.forEach(([x, y, nx, ny, w], i) => i ? g.lineTo(x + nx * w * wk, y + ny * w * wk) : g.moveTo(x + nx * w * wk, y + ny * w * wk));
             for (let i = NS; i >= 0; i--) { const [x, y, nx, ny, w] = C[i]; g.lineTo(x - nx * w * wk, y - ny * w * wk); }
             g.fill();
@@ -1921,7 +2034,7 @@ function drawFlower(g, P, R, o) {
       }
       if (P.eye && top && px > 20 && es > .4) {   // 단심
         const E = P.eye, re = E.se * len;
-        g.save(); g.clip(path); g.globalAlpha = Math.min(1, (es - .4) / .4);
+        g.save(); g.clip(path); g.globalAlpha = GAp * (Math.min(1, (es - .4) / .4));
         const eg = g.createRadialGradient(0, 0, 0, 0, 0, re);
         eg.addColorStop(0, E.c0); eg.addColorStop(.82, E.c0); eg.addColorStop(1, E.c1);
         const disc = () => { g.fillStyle = eg; g.beginPath(); g.ellipse(0, 0, re * 1.06, re * .96, 0, 0, TAU); g.fill(); };   // 꽃잎 가운데 쪽이 살짝 더 둥글게 부푼 무늬
@@ -1939,7 +2052,7 @@ function drawFlower(g, P, R, o) {
         g.restore(); g.fillStyle = fill; g.strokeStyle = Ly.edge; g.lineWidth = lw * .8;
       }
       if (P.net && top && px > 40 && es > .5) {   // 핏줄무늬
-        g.save(); g.clip(path); g.globalAlpha = (es - .5) * 2; g.strokeStyle = P.netCol; g.lineCap = 'round';
+        g.save(); g.clip(path); g.globalAlpha = GAp * ((es - .5) * 2); g.strokeStyle = P.netCol; g.lineCap = 'round';
         if (FU && P.eye && es > .4) { const re = P.eye.se * len, ex = new Path2D(); ex.rect(-len * 2, -len * 2, len * 4, len * 4); ex.ellipse(0, 0, re * 1.04, re * .94, 0, 0, TAU); g.clip(ex, 'evenodd'); }   // 통꽃: 핏줄은 단심 바깥에만(마지막 갈래의 핏줄만 단심 위에 남아 한쪽이 끊겨 보이지 않게)
         if (FU) g.rotate((G.dA[n % P.count] + G.dA[(n + 1) % P.count]) / 2);   // 통꽃: 갈래 한가운데를 축으로
         // 통꽃은 꽃잎 꼴이 아니라 갈래 부채꼴을 따라: 목구멍에서 부챗살처럼 퍼져 나간다
@@ -1993,7 +2106,7 @@ function drawFlower(g, P, R, o) {
       if (P.breaker && px > 30 && es > .5) {   // 깃털무늬
         const Bk = P.breaker, W = ss => FU ? Math.sin(Math.PI / P.count) * len * (ss < FU.f ? ss / FU.f * .5 + .2 : .7) : wid * Math.pow(Math.sin(Math.PI * Math.pow(ss, P.a)), P.b);
         const cy = ss => P.curl * len * ss * ss;
-        g.save(); g.clip(path); g.globalAlpha = Math.min(1, (es - .5) * 2);
+        g.save(); g.clip(path); g.globalAlpha = GAp * (Math.min(1, (es - .5) * 2));
         {                                // 가장자리에서 안으로 번지는 깃털
           g.fillStyle = Bk.col; g.beginPath();
           for (const [ss, sd, ln, ang, bend] of Bk.Fe) {   // 붓으로 쓸어 넣은 듯 굵기·길이·휨이 제각각인 깃털
@@ -2023,17 +2136,17 @@ function drawFlower(g, P, R, o) {
               g.fillStyle = hg; g.beginPath(); g.arc(0, 0, rd * hr, 0, TAU); g.fill();
             }
             const sg = g.createRadialGradient(0, 0, 0, 0, 0, rd); sg.addColorStop(0, P.spotCol); sg.addColorStop(.6, P.spotCol); sg.addColorStop(1, alphaOf(P.spotCol, 0));
-            g.globalAlpha = fade * A0; g.fillStyle = sg;
-          } else { g.globalAlpha = fade * A0 * .85; g.fillStyle = P.spotCol; }
+            g.globalAlpha = GAp * (fade * A0); g.fillStyle = sg;
+          } else { g.globalAlpha = GAp * (fade * A0 * .85); g.fillStyle = P.spotCol; }
           g.beginPath(); g.arc(0, 0, rd, 0, TAU); g.fill();
           if (soft && si % 3 !== 1) {   // 곁의 잔점(모든 점에 붙이면 무늬가 되어 버려 일부만)
-            g.fillStyle = P.spotCol; g.globalAlpha = fade * A0 * .6; g.beginPath();
+            g.fillStyle = P.spotCol; g.globalAlpha = GAp * (fade * A0 * .6); g.beginPath();
             for (let q = 0; q < 1 + (si & 1); q++) { const a = rz(si * 7 + q + 40) * TAU, d = rd * (1.9 + rz(si * 7 + q + 60) * .8), r2 = rd * (.16 + .1 * (rz(si * 7 + q + 80) + .5)); g.moveTo(Math.cos(a) * d + r2, Math.sin(a) * d); g.arc(Math.cos(a) * d, Math.sin(a) * d, r2, 0, TAU); }
             g.fill();
           }
           g.restore();
         });
-        g.restore(); g.fillStyle = fill; g.globalAlpha = 1;
+        g.restore(); g.fillStyle = fill; g.globalAlpha = GAp * (1);
       }
       if (P.gloss && px > 30 && es > .6) {   // 윤기: 빛(화면 왼쪽 위)을 향한 꽃잎일수록 또렷한 반사광
         const m = g.getTransform(), an = Math.atan2(m.b, m.a), face = Math.cos(an - Math.atan2(-.8, -.6));
@@ -2083,11 +2196,11 @@ function drawFlower(g, P, R, o) {
       }
       if (PETAL_EDGE && px > 40 && (!FU || n === P.count - 1)) g.stroke(path);
       if (P.fuzz && px > 64 && es > .6 && (!FU || n === 0)) {   // 솜털: 은빛 윤기 + 가장자리 잔털 (통꽃은 테두리를 따라)
-        g.save(); g.globalAlpha = (es - .6) / .4;
+        g.save(); g.globalAlpha = GAp * ((es - .6) / .4);
         g.fillStyle = 'rgba(255,255,255,.07)'; g.fill(path);
         g.clip(path); g.strokeStyle = 'rgba(255,255,255,.13)'; g.lineWidth = lw * 7; g.stroke(path);   // 가장자리가 보송하게 번짐
         g.restore(); g.fillStyle = fill;
-        g.save(); g.globalAlpha = (es - .6) / .4; g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = lw * .6; g.lineCap = 'round'; g.beginPath();
+        g.save(); g.globalAlpha = GAp * ((es - .6) / .4); g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = lw * .6; g.lineCap = 'round'; g.beginPath();
         if (FU) for (let q = 0; q < P.fuzz.length * P.count; q++) {   // 통꽃 테두리 둘레에 잔털
           const th = (q + .5) / (P.fuzz.length * P.count) * TAU, rho = corollaRho(th, len, P, G) * .985;
           const hh = P.fuzz[q % P.fuzz.length][2] * len, x = Math.cos(th) * rho, y = Math.sin(th) * rho;
@@ -2126,7 +2239,7 @@ function drawFlower(g, P, R, o) {
   if (!PART && o.dew && px > 130 && gr > .45) drawDew(g, P, clamp01((gr - .45) / .2), o.t, full ? 1 : .55 + .45 * ease3(clamp01((gr - .34) / .6)));   // 피어나는 동안에도 맺혀 구른다
   const cs = full ? 1 : P.cType === 'heart' ? ease3(clamp01((gr - .15) / .6)) : ease3(clamp01((gr - .6) / .3));   // 카네이션은 한가운데 주름 꽃잎도 처음부터 함께 부푼다
   if (!OP && P.tuft && px > 40 && cs > 0 && P.tuft.kind === 'ring') drawTuft(g, P, cs, lw, px);
-  if (!OP && cs > 0) drawCenter(g, P, cs, lw, px);
+  if (!OP && cs > 0) drawCenter(g, P, cs, lw, px, PART);
   if (!OP && P.tuft && P.cType !== 'cushion' && px > 40 && cs > 0 && P.tuft.kind === 'brush') drawTuft(g, P, cs, lw, px);
   g.restore();
 }
