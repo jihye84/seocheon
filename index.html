@@ -334,8 +334,8 @@ body.narrow #hint{top:auto;bottom:auto;top:calc(max(12px,env(safe-area-inset-top
 #v3dName{margin:0;font-family:'Gowun Batang','Nanum Myeongjo',serif;font-weight:700;font-size:clamp(26px,4.6vh,44px);color:#f2d79a;white-space:nowrap;max-width:100%}
 #v3dMotto{margin:0;font-family:'Gowun Batang','Nanum Myeongjo',serif;font-size:clamp(17px,2.5vh,24px);line-height:1.45}
 #v3dLoc{font-size:clamp(14px,1.9vh,17px);opacity:.6}
-#v3dBar{display:flex;gap:10px;margin-top:.4em}
-#v3dBar button{min-height:46px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);font:inherit;padding:0 20px;cursor:pointer}
+#v3dBar{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:.4em;max-width:100%}
+#v3dBar button{min-height:46px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--ink);font:inherit;padding:0 clamp(10px,3.6vw,20px);cursor:pointer;white-space:nowrap;font-size:min(1em,4.5vw)}
 #v3dBar button.main{background:#efe6d2;color:#0d1120;border-color:#efe6d2}
 @media (orientation:landscape) and (max-height:560px){#v3d{flex-direction:row;padding-left:env(safe-area-inset-left)} #v3dInfo{width:min(42vw,360px);justify-content:center;padding:12px 16px calc(12px + env(safe-area-inset-bottom))} #v3dName{font-size:clamp(20px,6.5vh,32px)} #v3dTop{right:auto;left:12px}}   /* 가로로 눕힌 휴대폰: 꽃은 왼쪽, 이름은 오른쪽 */
 </style>
@@ -399,7 +399,7 @@ body.narrow #hint{top:auto;bottom:auto;top:calc(max(12px,env(safe-area-inset-top
 <div id="guide" aria-live="polite"><i></i><span></span></div>
 <div id="corner"><button id="fsBtn" type="button" aria-label="전체 화면" hidden><span class="ic">⛶</span><span class="lab"> 전체 화면</span></button><button id="snd" type="button" aria-label="소리 끄기" title="소리 끄기"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z" fill="currentColor"/><path d="M15.2 9a4.2 4.2 0 0 1 0 6M17.6 6.6a7.6 7.6 0 0 1 0 10.8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></div>
 <div id="toast"></div>
-<div id="v3d" role="dialog" aria-label="3D로 피어나는 꽃" aria-hidden="true"><div id="v3dStage"><div id="v3dWait">꽃봉오리를 준비하고 있어요…</div><div id="v3dTop"><button id="v3dClose" type="button" aria-label="꽃밭으로">✕</button><button id="v3dIn" type="button" aria-label="가까이">+</button><button id="v3dOut" type="button" aria-label="멀리">−</button></div></div><div id="v3dInfo"><h2 id="v3dName"></h2><p id="v3dMotto"></p><div id="v3dLoc"></div><div id="v3dBar"><button id="v3dAgain" class="main" type="button">다시 피우기</button><button id="v3dBack" type="button">꽃밭으로</button></div></div></div>
+<div id="v3d" role="dialog" aria-label="3D로 피어나는 꽃" aria-hidden="true"><div id="v3dStage"><div id="v3dWait">꽃봉오리를 준비하고 있어요…</div><div id="v3dTop"><button id="v3dClose" type="button" aria-label="꽃밭으로">✕</button><button id="v3dIn" type="button" aria-label="가까이">+</button><button id="v3dOut" type="button" aria-label="멀리">−</button></div></div><div id="v3dInfo"><h2 id="v3dName"></h2><p id="v3dMotto"></p><div id="v3dLoc"></div><div id="v3dBar"><button id="v3dAgain" class="main" type="button">다시 피우기</button><button id="v3dSave" type="button">이미지 저장</button><button id="v3dBack" type="button">꽃밭으로</button></div></div></div>
 <div id="invite" role="status"><p id="inviteText"></p><div><button id="inviteGo" type="button">찾으러 가기</button><button id="inviteNo" type="button">나중에</button></div></div>
 <div id="nextMenu" role="dialog" aria-label="이제 무엇을 할까요"><p>이제 어디로 가 볼까요?</p><div><button id="nmTour" type="button">꽃구경 하기</button><button id="nmMine" type="button">내 꽃 찾기</button><button id="nmHearts" type="button" hidden>♥ 담은 꽃 거닐기</button><button id="nmStay" type="button">혼자 둘러보기</button></div></div><div id="tourCap" aria-live="off"></div><div id="tourMenu" role="dialog" aria-label="꽃구경 잠시 멈춤"><p>잠시 멈췄어요</p><div><button id="tmGo" type="button">꽃구경 이어가기</button><button id="tmHeart" type="button">♡ 마음에 담기</button><button id="tmMine" type="button">내 꽃 찾기</button><button id="tm3d" type="button" hidden>✿ 3D로 피워 보기</button><button id="tmStop" type="button">꽃구경 마치고 이 꽃 보기</button></div></div>
 <div id="hearts" role="dialog" aria-label="마음에 담은 꽃"><div id="heartsBox"><h2>♥ 마음에 담은 꽃</h2><p class="sub" id="heartsSub"></p><p class="sub" id="heartsNote" hidden></p><div id="heartsGrid"></div><p id="heartsEmpty" hidden>아직 담은 꽃이 없어요.<br>꽃구경 중 화면을 누르고<br>♡ 마음에 담기를 눌러 보세요.</p><div id="heartsNav"><button id="heartsPrev" type="button" aria-label="앞 쪽">‹</button><span id="heartsPg"></span><button id="heartsNext" type="button" aria-label="뒤 쪽">›</button></div><div id="heartsBar"><button id="heartsWalk" type="button">담은 꽃만 거닐기</button><button id="heartsClose" type="button">닫기</button></div></div></div><div id="stats" role="dialog" aria-label="서천꽃밭 통계"><div id="statsBox"><h2>꽃밭 통계</h2><dl id="statsList"></dl><div id="statsCol"></div><p id="statsNote"></p><button id="statsClose" type="button">닫기</button></div></div>
@@ -3054,11 +3054,12 @@ addEventListener('resize', hideInvite);
    (1080×1350 세로 화면을 기준으로 짜고, 어떤 화면이든 가운데에 맞춰 넣되 배경·물·땅은 화면 끝까지 채운다) */
 let storyOn = false;
 /* ---------- 3D로 피워 보기 (flower3d.js를 처음 열 때만 불러온다) ---------- */
-let v3dOn = false, v3dMod = null;
+let v3dOn = false, v3dMod = null, v3dCtx = null;
 let hasGL = null;
 const can3D = P => !!P && !P.fused && !P.many && P.shape !== 'frill' && (hasGL ?? (hasGL = (() => { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } })()));   // 통꽃·국화형·톱니 주름꽃과 3D를 못 쓰는 기기는 단추를 감춘다
-async function open3D(P, name, loc) {
+async function open3D(P, name, loc, kind, sp) {
   if (v3dOn || !can3D(P)) return;
+  v3dCtx = { P, name, loc, kind: kind || 'field', sp: sp || null };
   v3dOn = true; const box = $('v3d'); box.classList.add('on'); box.setAttribute('aria-hidden', 'false');
   const D = describe(P), w = $('v3dWait'); w.style.opacity = 1; w.textContent = '꽃봉오리를 준비하고 있어요…';
   $('v3dName').textContent = name || D.name; $('v3dMotto').innerHTML = D.motto.map(esc).join('<br>'); $('v3dLoc').textContent = loc || '';
@@ -3078,6 +3079,7 @@ function close3D() {
 }
 $('v3dClose').onclick = $('v3dBack').onclick = () => close3D();
 $('v3dAgain').onclick = () => { if (v3dMod) v3dMod.rebloom(); };
+$('v3dSave').onclick = () => save3D();
 addEventListener('keydown', e => { if (!v3dOn) return; e.stopPropagation(); if (e.key === 'Escape') close3D(); else if (e.key === '+' || e.key === '=') $('v3dIn').click(); else if (e.key === '-') $('v3dOut').click(); }, true);   // 3D 꽃 창이 열려 있는 동안 자판은 이 창에만
 const storyOK = () => !!user && mythFound.size > 0;
 function playStory() {
@@ -4041,8 +4043,8 @@ $('bFar').onclick = () => {
 };
 $('bPair').onclick = () => pair ? exitPair() : enterPair();
 $('bSave').onclick = () => savePNG();
-$('b3d').onclick = () => { if (!focus) return; const sp = focus.sp, P = focusP(); open3D(P, focus.kind === 'myth' ? sp.name : null, `서천꽃밭 ${focus.i + 1000}번째 이랑 · ${focus.j + 1000}번째 자리`); };
-$('tm3d').onclick = () => { const tg = tourSel || tourTarget; if (!tg) return; const P = tg.P || (tg.sp && tg.sp.P) || cellP(tg.i, tg.j, tg.seed); open3D(P, tg.sp && tg.sp.kind === 'myth' ? tg.sp.name : null, `서천꽃밭 ${tg.i + 1000}번째 이랑 · ${tg.j + 1000}번째 자리`); };
+$('b3d').onclick = () => { if (!focus) return; const sp = focus.sp, P = focusP(); open3D(P, focus.kind === 'myth' ? sp.name : null, `서천꽃밭 ${focus.i + 1000}번째 이랑 · ${focus.j + 1000}번째 자리`, focus.kind, sp); };
+$('tm3d').onclick = () => { const tg = tourSel || tourTarget; if (!tg) return; const P = tg.P || (tg.sp && tg.sp.P) || cellP(tg.i, tg.j, tg.seed); open3D(P, tg.sp && tg.sp.kind === 'myth' ? tg.sp.name : null, `서천꽃밭 ${tg.i + 1000}번째 이랑 · ${tg.j + 1000}번째 자리`, tg.sp && tg.sp.kind !== 'tour' ? tg.sp.kind : 'field', tg.sp && tg.sp.kind !== 'tour' ? tg.sp : null); };
 $('bPfp').onclick = () => savePfp();
 $('cSw').onclick = () => toast(user ? '남의 꽃 빛깔은 바꿀 수 없어요. 빛깔은 내 꽃에만 입힐 수 있어요' : '남의 꽃 빛깔은 바꿀 수 없어요. 내 꽃을 찾으면 빛깔을 입힐 수 있어요', 4200);
 $('bPal').onclick = () => { if (focus && focus.sp) togglePal(focus.sp); };
@@ -4670,6 +4672,26 @@ function downloadCanvas(c, name) {
     toast(/Android/i.test(navigator.userAgent) ? '갤러리에 저장했어요' : '이미지를 저장했어요');
   }, 'image/png');
 }
+const ownerLine = (k, sp) => k === 'tag' ? `${isWarden(sp) ? '꽃감관 ' : ''}${tagNames(sp)}의 꽃` : k === 'user' || k === 'friend' ? `${isWarden(sp) ? '꽃감관 ' : ''}${sp.name}의 꽃` : k === 'myth' ? (sp.secret ? '꽃감관만 아는 금단의 꽃' : '신화 속 꽃 · 이공본풀이') : '이름 모를 이의 꽃';
+/* 3D 창의 '이미지 저장': 꽃 카드 저장과 같은 틀(밤하늘·이름·꽃말·자리)에, 꽃은 지금 3D 창에서 보이는 각도 그대로 */
+async function save3D() {
+  if (!v3dOn || !v3dMod || !v3dCtx) return;
+  try { await document.fonts.load('700 60px "Gowun Batang"'); } catch (e) { }
+  const { P, kind, sp, name, loc } = v3dCtx, D = describe(P);
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const g = c.getContext('2d');
+  g.textAlign = 'center';
+  pngBase(g, 1080, 1350, P.seed, P.hue);
+  const th = kind === 'myth' && sp ? sp.glow : glowOf(P), halo = g.createRadialGradient(540, 500, 60, 540, 500, 560);
+  halo.addColorStop(0, hsla(th[0], th[1], th[2], .26)); halo.addColorStop(1, hsla(th[0], th[1], th[2], 0));
+  g.fillStyle = halo; g.beginPath(); g.arc(540, 500, 560, 0, TAU); g.fill();
+  g.drawImage(v3dMod.snapshot(900), 90, 50, 900, 900);
+  g.fillStyle = '#a4abc6'; g.font = '400 36px "Gowun Batang", serif'; g.fillText(ownerLine(kind, sp), 540, 990);
+  g.fillStyle = '#f1d6a0'; g.font = '700 62px "Gowun Batang", serif'; g.fillText(name || D.name, 540, 1075);
+  g.fillStyle = '#eadcbe'; g.font = '400 34px "Gowun Batang", serif';
+  D.motto.forEach((l, n) => g.fillText(l, 540, 1145 + n * 48));
+  g.fillStyle = '#6f7796'; g.font = '400 24px "Gowun Batang", serif'; g.fillText(loc || '서천꽃밭', 540, 1280);
+  downloadCanvas(c, `서천꽃밭_${(kind === 'myth' || kind === 'user' || kind === 'friend' || kind === 'tag') && sp && sp.name ? sp.name : '꽃'}_3D.png`);
+}
 async function savePNG() {
   try { await document.fonts.load('700 60px "Gowun Batang"'); } catch (e) { }
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1350; const g = c.getContext('2d');
@@ -4692,7 +4714,7 @@ async function savePNG() {
   pngBase(g, 1080, 1350, P.seed, P.hue);
   pngFlower(g, P, 540, 520, 320, k === 'myth' ? sp.glow : glowOf(P));
   g.fillStyle = '#a4abc6'; g.font = '400 36px "Gowun Batang", serif';
-  g.fillText(k === 'tag' ? `${isWarden(sp) ? '꽃감관 ' : ''}${tagNames(sp)}의 꽃` : k === 'user' || k === 'friend' ? `${isWarden(sp) ? '꽃감관 ' : ''}${sp.name}의 꽃` : k === 'myth' ? (sp.secret ? '꽃감관만 아는 금단의 꽃' : '신화 속 꽃 · 이공본풀이') : '이름 모를 이의 꽃', 540, 990);
+  g.fillText(ownerLine(k, sp), 540, 990);
   g.fillStyle = '#f1d6a0'; g.font = '700 62px "Gowun Batang", serif'; g.fillText(k === 'myth' ? sp.name : D.name, 540, 1075);
   g.fillStyle = '#eadcbe'; g.font = '400 34px "Gowun Batang", serif';
   D.motto.forEach((l, n) => g.fillText(l, 540, 1145 + n * 48));

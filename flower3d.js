@@ -669,3 +669,12 @@ export function _stats() {   // 시험용: 지금 꽃이 쓰는 그림(텍스처
 export function _cam(x, y, z) { controls.autoRotate = false; camera.position.set(x, y, z); controls.target.set(0, 0, 0.12); controls.update(); }   // 시험용: 정해진 각도에서 보기
 export function _proj(x, y, z) { camera.updateMatrixWorld(); const v = new THREE.Vector3(x, y, z).project(camera), r = renderer.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; }
 export function _still() { renderer.setAnimationLoop(null); if (F) F.group.rotation.set(0, 0, 0); controls.update(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); }   // 시험용: 멈춘 한 장
+/* 이미지 저장용: 지금 보이는 각도 그대로, 배경 없이(투명) 정사각형 한 장을 크게 그려 돌려준다 */
+export function snapshot(S) {
+  const pr = renderer.getPixelRatio(), z = camera.zoom;
+  renderer.setPixelRatio(1); renderer.setSize(S, S, false); camera.aspect = 1; camera.zoom = 1; camera.updateProjectionMatrix();
+  renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
+  const c = document.createElement('canvas'); c.width = c.height = S; c.getContext('2d').drawImage(renderer.domElement, 0, 0);
+  renderer.setPixelRatio(pr); camera.zoom = z; resize(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera);
+  return c;
+}
