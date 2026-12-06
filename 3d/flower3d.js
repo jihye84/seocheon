@@ -116,8 +116,9 @@ function buildFlower(P) {
   if (FR && SP) {   // 카네이션형: 꽃심 자리에 작은 꽃잎 두 바퀴를 더 세워 공처럼 속을 채운다(납작한 그림 대신 3D로 선 속꽃잎)
     const Lz = P.L[nL - 1], ex = P.count * 2;
     const Lmx = Math.max(...P.L.map(l => l.len));
-    for (const q of specs) q.len = Lmx * lerp(1, 0.95, q.kfn);   // 꽃잎들이 꽃받기에서 바퀴살처럼 사방으로 뻗어 끝이 공 겉면에 모인다   // 안쪽 꽃잎일수록 길게 세워 공처럼 봉긋하게
-    for (let q = 0; q < ex; q++) { const f = (q + 1) / ex; specs.push({ k: NT + q, n: 0, kf: nL - 1, band: nL - 1, rot: (NT + q) * 2.39996, len: Lmx * lerp(0.92, 0.8, f), wmax: Lz.wmax * lerp(0.9, 0.6, f), kfn: 1 + 0.3 * f }); }
+    for (const q of specs) q.len = Lmx;   // 모두 같은 길이   // 꽃잎들이 꽃받기에서 바퀴살처럼 사방으로 뻗어 끝이 공 겉면에 모인다   // 안쪽 꽃잎일수록 길게 세워 공처럼 봉긋하게
+    for (let q = 0; q < ex; q++) { const f = (q + 1) / ex; specs.push({ k: NT + q, n: 0, kf: nL - 1, band: nL - 1, rot: (NT + q) * 2.39996, len: Lmx, wmax: Lz.wmax * lerp(0.9, 0.6, f), kfn: 1 + 0.3 * f }); }
+    specs.forEach((q, i) => { q.kfn = 1.3 * i / (specs.length - 1); });   // 바깥부터 안쪽까지 고르게 — 위아래 어느 층에나 꽃잎이 같은 수로
   }
   const FUSED = !!P.fused; if (FUSED) { specs.splice(1); specs[0].rot = 0; }   // 통꽃: 꽃부리 하나
   let profF = null, shapeCorolla = null;
@@ -208,9 +209,10 @@ function buildFlower(P) {
     const s = Math.max(0, sv);
     const R0 = lerp(budR * 0.9, rimR + maxOff + 0.004, eB);   // 꽃잎이 돋는 둘레: 모든 겹·모든 각도가 같은 속도로 넓어진다 (겹 사이·꽃심 둘레에 바닥이 드러나지 않게)
     // 카네이션형(주름꽃): 다 피면 공처럼 — 바깥 겹은 거의 눕다가 아래로 휘어 젖혀지고(꽃 전체로 300도 가까이 벌어짐), 안쪽 겹은 곧게 서서 안으로 오므린다
-    // 카네이션형: 꽃잎 끝 방향(옆에서 본 각)을 15도 간격의 층으로 — 가장 바깥은 거의 곧장 아래(-85°, 양쪽이 350도 벌어짐), 가장 안쪽은 거의 곧게 위
-    const tier = Math.round(clamp1(kfn / 1.3) * 11), tipA = (-85 + 15 * tier) * Math.PI / 180;
-    const [ro, zo] = FR ? bend(s, tipA + 0.3 * 0.9 + dphi * 0.3, -0.3 + dkap * 0.3)
+    // 카네이션형: 꽃잎 방향(옆에서 본 각)을 8도 간격의 층으로 — 가장 바깥은 거의 곧장 아래(-85°, 양쪽이 350도 벌어짐), 가장 안쪽은 거의 곧게 위.
+    // 꽃잎은 곧게 뻗고 길이가 모두 같아, 옆에서 보면 끝이 꽃받기를 가운데로 한 동그라미 위에 놓인다(동그란 방사형)
+    const tier = Math.round(clamp1(kfn / 1.3) * 21), tipA = (-85 + 8 * tier) * Math.PI / 180;
+    const [ro, zo] = FR ? bend(s, tipA + dphi * 0.2, 0.0001)
       : bend(s, 0.95 + 0.42 * kfn + dphi, -0.75 + 0.2 * kfn + dkap);
     const rb = R0 + 0.075 * Math.pow(Math.sin(Math.PI * Math.min(1, s / 1.12)), 0.75), zb = 0.97 * s;   // 밑동은 어느 꽃잎이든 같은 둘레(R0)에서 — 늦게 피는 꽃잎도 밑동은 함께 넓어진다
     return [lerp(rb, R0 + ro, e), lerp(zb, zo, e), 1.25 * s * Math.pow(1 - e, 1.6)];
