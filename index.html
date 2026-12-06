@@ -3065,7 +3065,7 @@ async function open3D(P, name, loc, kind, sp) {
   $('v3dName').textContent = name || D.name; $('v3dMotto').innerHTML = D.motto.map(esc).join('<br>'); $('v3dLoc').textContent = loc || '';
   const slow = setTimeout(() => { if (v3dOn && w.style.opacity !== '0') w.textContent = '3D 도구를 불러오는 데 시간이 걸리고 있어요. 잠시 뒤 다시 열어 보세요.'; }, 15000);
   try {
-    if (!v3dMod) v3dMod = await import('./flower3d.js?v=13');
+    if (!v3dMod) v3dMod = await import('./flower3d.js?v=14');
     if (!v3dOn) return;
     v3dMod.open3D(P, { name: name || D.name, motto: D.motto.map(esc).join('<br>'), loc: loc || '' });
     w.style.opacity = 0;
