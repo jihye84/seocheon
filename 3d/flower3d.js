@@ -204,6 +204,7 @@ function buildFlower(P) {
         LATE = 0.07 + 0.06 * rnd(8);   // 한쪽으로 기운 정도, 둘레 따라 늦게 피는 정도
   const delayAt = a => LATE * (lateW(a) + 1) / 2;
   let eB = 0;   // 꽃 밑동 둘레가 넓어진 정도 — 꽃심·안쪽 꽃잎·바깥 꽃잎이 함께 쓴다
+  const CUP0 = 1.02 + 0.1 * rnd(960), CUPK = -0.5 - 0.1 * rnd(961);   // 꽃마다 조금씩 다른 잔 깊이
   function profile(sv, e, kfn, dphi = 0, dkap = 0) {
     if (profF) return profF(sv, e);
     const s = Math.max(0, sv);
@@ -213,7 +214,7 @@ function buildFlower(P) {
     // 꽃잎은 곧게 뻗고 길이가 모두 같아, 옆에서 보면 끝이 꽃받기를 가운데로 한 동그라미 위에 놓인다(동그란 방사형)
     const tier = Math.round(clamp1(kfn / 1.3) * 77), tipA = (7.5 + tier) * Math.PI / 180;   // 1도 간격, 가장 바깥은 수평에서 7.5도 위(양쪽이 165도 벌어짐)
     const [ro, zo] = FR ? bend(s, tipA + dphi * 0.2, 0.0001)
-      : bend(s, 0.95 + 0.42 * kfn + dphi, -0.75 + 0.2 * kfn + dkap);
+      : bend(s, CUP0 + 0.4 * kfn + dphi, CUPK + 0.2 * kfn + dkap);   // 오목한 잔: 꽃잎이 솟았다가 끝만 살짝 눕는다(납작하게 눕지 않게)
     const rb = R0 + 0.075 * Math.pow(Math.sin(Math.PI * Math.min(1, s / 1.12)), 0.75), zb = 0.97 * s;   // 밑동은 어느 꽃잎이든 같은 둘레(R0)에서 — 늦게 피는 꽃잎도 밑동은 함께 넓어진다
     return [lerp(rb, R0 + ro, e), lerp(zb, zo, e), 1.25 * s * Math.pow(1 - e, 1.6)];
   }
