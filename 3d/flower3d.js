@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 /* =====================================================================
    서천꽃밭 3D — 고른 꽃이 3D로 피어나는 감상 창 (1~4겹 꽃; 통꽃·국화형·톱니 주름꽃은 아직 2D)
@@ -220,7 +221,8 @@ function buildFlower(P) {
   // 솜털 꽃(할미꽃·솜다리처럼): 꽃잎 겉에 보송한 털 — 비스듬히 볼수록 은빛으로 번지는 벨벳 윤기(sheen)
   const MAT = P.fuzz ? THREE.MeshPhysicalMaterial : THREE.MeshStandardMaterial, FUZZ = P.fuzz ? { sheen: 1, sheenRoughness: 0.3, sheenColor: new THREE.Color(0xf4f2ff) } : {};
   const petals = [], FRONT_IN = window._frontIn ?? true;   // 꽃잎 안쪽(윗면)이 앞면인지 — 그림은 안쪽에, 바깥면은 바탕빛만
-  const NS = 30, NTv = 18;
+  const NS = NT > 100 ? 16 : NT > 48 ? 22 : 30, NTv = NT > 100 ? 7 : NT > 48 ? 11 : 18;   // 국화형처럼 꽃잎이 아주 많으면 꽃잎 한 장의 그물을 성기게(가는 꽃잎이라 티가 안 남) — 휴대폰에서도 매끄럽게
+  const MERGE = NT > 100, bands = new Map(), merged = [];
   for (const sp of specs) {
     const T = petalTex(sp), sc = sp.len / T.len;
     const mat = new MAT({ ...FUZZ, map: T.map, bumpMap: T.bump, bumpScale: 3, alphaTest: 0.45, side: FRONT_IN ? THREE.FrontSide : THREE.BackSide, shadowSide: THREE.DoubleSide, roughness: 0.66, metalness: 0,
@@ -239,11 +241,26 @@ function buildFlower(P) {
     m.userData = { sp, loc, xs0: Math.max(xs, T.xa * sc), hw: x => T.hw(x / sc).map(w => w * sc), hraw: x => T.hwRaw(x / sc) * sc, xPeak: T.xPeak * sc,
       jit: (rnd(salt) - 0.5) * (SP ? 0.15 : 0.12 * step),   // 제자리 안에서 조금 비켜 앉기
       curl: (rnd(salt + 1) - 0.5) * 0.12 };                 // 꽃잎 끝이 살짝 젖혀지거나(−) 오므라짐(+)
-    m.userData.plainTex = T.plain; group.add(m); petals.push(m);
+    m.userData.plainTex = T.plain; petals.push(m);
+    // 국화형(꽃잎 100장 넘게): 같은 그림을 쓰는 꽃잎끼리 한 그물로 묶어 그린다 — 그리는 횟수를 수백 번에서 몇 번으로(휴대폰에서 매끄럽게)
+    if (MERGE) { const bk = T; if (!bands.has(bk)) bands.set(bk, { T, mat, items: [] }); bands.get(bk).items.push(m); continue; }
+    group.add(m);
     // 바깥면(등): 같은 모양에 무늬 없는 바탕빛만
     const back = new THREE.Mesh(geo, new MAT({ ...FUZZ, map: T.plain, alphaTest: 0.45, side: FRONT_IN ? THREE.BackSide : THREE.FrontSide, roughness: 0.7, metalness: 0, emissive: 0xffffff, emissiveMap: T.plain, emissiveIntensity: SHEER ? 0.42 : 0.3, transparent: true, opacity: SHEER ? 0.93 : 0.97, ...(SHEER ? { roughness: 0.85 } : {}) }));
     back.receiveShadow = true; group.add(back);
   }
+  for (const { T, mat, items } of bands.values()) {
+    const geo = mergeGeometries(items.map(m => m.geometry)), arr = geo.attributes.position.array, VC = items[0].geometry.attributes.position.count;
+    items.forEach((m, i) => {   // 꽃잎마다는 묶은 그물의 제 몫(같은 메모리)을 그대로 쓴다
+      m.geometry.dispose();
+      const view = new THREE.BufferAttribute(arr.subarray(i * VC * 3, (i + 1) * VC * 3), 3);
+      m.geometry = { attributes: { position: view }, computeVertexNormals() { }, computeBoundingSphere() { }, dispose() { } };
+    });
+    const front = new THREE.Mesh(geo, mat); front.castShadow = front.receiveShadow = true; front.userData.sp = { merged: true };
+    const back = new THREE.Mesh(geo, new MAT({ ...FUZZ, map: T.plain, alphaTest: 0.45, side: FRONT_IN ? THREE.BackSide : THREE.FrontSide, roughness: 0.7, metalness: 0, emissive: 0xffffff, emissiveMap: T.plain, emissiveIntensity: SHEER ? 0.42 : 0.3, transparent: true, opacity: SHEER ? 0.93 : 0.97, ...(SHEER ? { roughness: 0.85 } : {}) }));
+    back.receiveShadow = true; group.add(front, back); merged.push(geo);
+  }
+  const THIN = NT > 100, colC = [0, 0, 0];
   function shapePetals(t) {
     const NC = NS + 1;
     for (const m of petals) {
@@ -269,8 +286,10 @@ function buildFlower(P) {
           const lim = SP ? 0.95 * Math.PI : 0.92 * step, da = Math.max(-lim, Math.min(lim, y * ws / rho));   // 꽃잎 한 장은 제 자리(이웃 꽃잎 자리까지)를 넘어 둘러 감기지 않는다
           const a = sp.rot + jit + tw + da + (SWR ? SWR * Math.pow(1 - warp(t, sp.kfn), 1.5) : 0);   // 말린 우산: 겹째로 돌며 풀린다
           // 이 각도의 흔들림: 기울기(더 서거나 눕기), 휨, 늦게 피기 — 같은 각도면 어느 꽃잎이든 같다
-          const ev = eOf(t, sp.kfn, delayAt(a)), dphi = TILT * tiltW(a) * ev, dkap = 0.18 * kapW(a) * ev;
-          const [rv, zv] = profile(s, ev, sp.kfn, dphi, dkap);
+          // 국화형처럼 가는 꽃잎은 한 장 안에서 각도 차이가 작아, 가운데 줄 값을 그 세로줄 모두에 쓴다(셈을 크게 줄임)
+          let ev, rv, zv;
+          if (THIN && r > 0) { ev = colC[0]; rv = colC[1]; zv = colC[2]; }
+          else { ev = eOf(t, sp.kfn, delayAt(a)); const dphi = TILT * tiltW(a) * ev, dkap = 0.18 * kapW(a) * ev; [rv, zv] = profile(s, ev, sp.kfn, dphi, dkap); if (THIN) { colC[0] = ev; colC[1] = rv; colC[2] = zv; } }
           // 꽃잎 끝 장마다 다른 젖힘: 이웃이 겹치지 않는 가운데 띠에서만
           const excl = SP ? 0 : clamp1(((0.9 * step - hA) - Math.abs(da)) / (0.25 * step));
           const dd = off * baseK + curl * tipF * excl * ev;
@@ -280,6 +299,7 @@ function buildFlower(P) {
       }
       pos.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere();
     }
+    for (const geo of merged) { geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); }
   }
   const innermost = specs.reduce((a, b) => b.kfn > a.kfn ? b : a, specs[0]);
   function radiusAtA(zq, t) {   // 실제 꽃잎과 같은 흔들림을 넣어, 둘레 여러 각도 가운데 가장 좁은 곳
