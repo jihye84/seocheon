@@ -208,8 +208,9 @@ function buildFlower(P) {
     const s = Math.max(0, sv);
     const R0 = lerp(budR * 0.9, rimR + maxOff + 0.004, eB);   // 꽃잎이 돋는 둘레: 모든 겹·모든 각도가 같은 속도로 넓어진다 (겹 사이·꽃심 둘레에 바닥이 드러나지 않게)
     // 카네이션형(주름꽃): 다 피면 공처럼 — 바깥 겹은 거의 눕다가 아래로 휘어 젖혀지고(꽃 전체로 300도 가까이 벌어짐), 안쪽 겹은 곧게 서서 안으로 오므린다
-    const kq = Math.min(1, kfn);   // 바깥 한두 바퀴만 젖히고 나머지는 대부분 곧게 서서 공을 이룬다
-    const [ro, zo] = FR ? bend(s, lerp(-0.5, 1.42, kq) + 0.06 * Math.max(0, kfn - 1) + dphi, lerp(-0.45, 0.3, kq) + 0.25 * Math.max(0, kfn - 1) + dkap)
+    // 카네이션형: 꽃잎 끝 방향(옆에서 본 각)을 15도 간격의 층으로 — 가장 바깥은 거의 곧장 아래(-85°, 양쪽이 350도 벌어짐), 가장 안쪽은 거의 곧게 위
+    const tier = Math.round(clamp1(kfn / 1.3) * 11), tipA = (-85 + 15 * tier) * Math.PI / 180;
+    const [ro, zo] = FR ? bend(s, tipA + 0.3 * 0.9 + dphi * 0.3, -0.3 + dkap * 0.3)
       : bend(s, 0.95 + 0.42 * kfn + dphi, -0.75 + 0.2 * kfn + dkap);
     const rb = R0 + 0.075 * Math.pow(Math.sin(Math.PI * Math.min(1, s / 1.12)), 0.75), zb = 0.97 * s;   // 밑동은 어느 꽃잎이든 같은 둘레(R0)에서 — 늦게 피는 꽃잎도 밑동은 함께 넓어진다
     return [lerp(rb, R0 + ro, e), lerp(zb, zo, e), 1.25 * s * Math.pow(1 - e, 1.6)];
@@ -401,7 +402,7 @@ function buildFlower(P) {
   /* 꽃받침: 꽃잎보다 바깥·아래에서 봉오리를 감쌌다가 함께 벌어진다 (니겔라 실타래 포는 갈라진 실로) */
   const C = P.cal, sepals = [];
   let shapeSepals = null;
-  if (C && C.n) {
+  if (C && C.n && !FR) {   // 카네이션형은 초록 꽃받침·잎 없이
     const ruff = C.type === 'ruff', nS = ruff ? C.m : C.type === 'involucre' ? C.m : C.n, stepS = TAU / nS, rot0 = P.L[0].rot + step / 2;
     const L = ruff || C.peek ? C.len * 0.92 : Math.min(0.6, (C.len || 0.35) * 1.1), W = (C.wid || 0.06) * 1.6, phiO = C.reflex ? -0.5 : 0.45;
     const sepPt = (s, y, th, e, out, dph = 0) => {   // 꽃받침 몸매 위의 한 점
@@ -503,7 +504,7 @@ function buildFlower(P) {
       lg.setAttribute('color', new THREE.BufferAttribute(cs, 3)); }
     bulb.geometry.dispose(); bulb.geometry = lg;
   };
-  P.leaves.forEach((Lf, i) => {
+  (FR ? [] : P.leaves).forEach((Lf, i) => {
     const c = document.createElement('canvas'); c.width = 512; c.height = 256;
     const hwL = Math.max(0.45, (Lf.wid || 0.3) * 1.4), LB = { x0: -0.1, x1: Lf.len * 1.2 + 0.15, y0: -hwL, y1: hwL };
     const g = c.getContext('2d'); g.scale(512 / (LB.x1 - LB.x0), 256 / (LB.y1 - LB.y0)); g.translate(-LB.x0, -LB.y0);
