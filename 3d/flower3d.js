@@ -102,7 +102,8 @@ function buildFlower(P) {
   let F_tick = () => { };
   const group = new THREE.Group(); scene.add(group);
   const SP = !P.fused && (P.many || P.layers >= 3), NT = P.count * P.layers, step = TAU / P.count;
-  const nL = P.layers, rimR = P.cType === 'stamen' ? 0.035 : P.cType === 'bud' ? 0.045 : Math.max(0.045, P.cR * 0.8);   // 봉오리 속: 귤꼭지처럼 아주 작은 꽃심   // 꽃심 둘레: 꽃잎이 여기서 돋는다 (실 꽃술 꽃은 바늘구멍처럼 좁은 목에서 꽃잎이 모여 돋는다)
+  const FR = P.shape === 'frill' && !P.fused;   // 카네이션형
+  const nL = P.layers, rimR = FR ? 0.04 : P.cType === 'stamen' ? 0.035 : P.cType === 'bud' ? 0.045 : Math.max(0.045, P.cR * 0.8);   // 봉오리 속: 귤꼭지처럼 아주 작은 꽃심   // 꽃심 둘레: 꽃잎이 여기서 돋는다 (실 꽃술 꽃은 바늘구멍처럼 좁은 목에서 꽃잎이 모여 돋는다)
 
   /* 꽃잎 목록: 겹꽃(3겹 이상)은 앱처럼 황금각 나선으로 한 장씩, 1~2겹은 겹마다 고리로 */
   const specs = [];
@@ -112,6 +113,12 @@ function buildFlower(P) {
   } else for (let k = 0; k < nL; k++) for (let n = 0; n < P.count; n++)
     specs.push({ k, n, kf: k, band: k, rot: P.L[k].rot + n * step, len: P.L[k].len, wmax: P.L[k].wmax });
   for (const s of specs) s.kfn = nL > 1 ? s.kf / (nL - 1) : 0;
+  if (FR && SP) {   // 카네이션형: 꽃심 자리에 작은 꽃잎 두 바퀴를 더 세워 공처럼 속을 채운다(납작한 그림 대신 3D로 선 속꽃잎)
+    const Lz = P.L[nL - 1], ex = P.count * 2;
+    const Lmx = Math.max(...P.L.map(l => l.len));
+    for (const q of specs) q.len = Lmx * lerp(1, 0.95, q.kfn);   // 꽃잎들이 꽃받기에서 바퀴살처럼 사방으로 뻗어 끝이 공 겉면에 모인다   // 안쪽 꽃잎일수록 길게 세워 공처럼 봉긋하게
+    for (let q = 0; q < ex; q++) { const f = (q + 1) / ex; specs.push({ k: NT + q, n: 0, kf: nL - 1, band: nL - 1, rot: (NT + q) * 2.39996, len: Lmx * lerp(0.92, 0.8, f), wmax: Lz.wmax * lerp(0.9, 0.6, f), kfn: 1 + 0.3 * f }); }
+  }
   const FUSED = !!P.fused; if (FUSED) { specs.splice(1); specs[0].rot = 0; }   // 통꽃: 꽃부리 하나
   let profF = null, shapeCorolla = null;
 
@@ -184,8 +191,8 @@ function buildFlower(P) {
   /* 꽃 몸매(회전면): 봉오리(가늘게 말린 우산) ↔ 활짝(꽃심 둘레에서 솟았다 눕는 그릇).
      안쪽 겹일수록 더 곧게 선다. 꽃잎은 모두 이 몸매 면 위에 놓이고, 겹·날개만 면에서 조금씩 띄워 서로 뚫지 않는다 */
   const GAP = 0.016, LG = 0.026, dSP = Math.min(0.0045, 0.14 / NT);
-  const maxOff = SP ? NT * dSP : (nL - 1) * LG + GAP;
-  const budR = 0.05 + maxOff, xs = (P.cType === 'stamen' || P.cType === 'bud') ? rimR * 0.8 : P.cR * 0.92;
+  const maxOff = SP ? specs.length * dSP : (nL - 1) * LG + GAP;   // (카네이션형 속꽃잎까지)
+  const budR = 0.05 + maxOff, xs = (FR || P.cType === 'stamen' || P.cType === 'bud') ? rimR * 0.8 : P.cR * 0.92;   // 카네이션형은 꽃잎이 꽃 한가운데서부터 솟아 꽃심이 안 보인다
   /* 덜 완벽함: 꽃의 씨앗 숫자로 정해지는 '둘레를 따라 부드럽게 바뀌는 흔들림'.
      같은 각도에서는 모든 꽃잎이 같은 만큼 흔들리므로, 맞닿은 이웃끼리는 뚫지 않고 꽃 전체만 들쭉날쭉해진다 */
   const rnd = salt => (mix(P.seed >>> 0, salt) % 10007) / 10007;
@@ -200,7 +207,10 @@ function buildFlower(P) {
     if (profF) return profF(sv, e);
     const s = Math.max(0, sv);
     const R0 = lerp(budR * 0.9, rimR + maxOff + 0.004, eB);   // 꽃잎이 돋는 둘레: 모든 겹·모든 각도가 같은 속도로 넓어진다 (겹 사이·꽃심 둘레에 바닥이 드러나지 않게)
-    const [ro, zo] = bend(s, 0.95 + 0.42 * kfn + dphi, -0.75 + 0.2 * kfn + dkap);
+    // 카네이션형(주름꽃): 다 피면 공처럼 — 바깥 겹은 거의 눕다가 아래로 휘어 젖혀지고(꽃 전체로 300도 가까이 벌어짐), 안쪽 겹은 곧게 서서 안으로 오므린다
+    const kq = Math.min(1, kfn);   // 바깥 한두 바퀴만 젖히고 나머지는 대부분 곧게 서서 공을 이룬다
+    const [ro, zo] = FR ? bend(s, lerp(-0.5, 1.42, kq) + 0.06 * Math.max(0, kfn - 1) + dphi, lerp(-0.45, 0.3, kq) + 0.25 * Math.max(0, kfn - 1) + dkap)
+      : bend(s, 0.95 + 0.42 * kfn + dphi, -0.75 + 0.2 * kfn + dkap);
     const rb = R0 + 0.075 * Math.pow(Math.sin(Math.PI * Math.min(1, s / 1.12)), 0.75), zb = 0.97 * s;   // 밑동은 어느 꽃잎이든 같은 둘레(R0)에서 — 늦게 피는 꽃잎도 밑동은 함께 넓어진다
     return [lerp(rb, R0 + ro, e), lerp(zb, zo, e), 1.25 * s * Math.pow(1 - e, 1.6)];
   }
@@ -209,13 +219,13 @@ function buildFlower(P) {
      - 'gentle' 고요히 · 'spring' 머금었다 톡 벌어짐 · 'swirl' 말린 우산처럼 돌며 풀림 · 'lop' 한쪽부터 기울어 열림
      다 핀 모습(t=1)은 성격과 상관없이 같다 — 시간만 다르게 흐른다 */
   const BP = ['gentle', 'spring', 'swirl', 'lop'][Math.min(3, (rnd(901) * 4) | 0)];
-  const G = nL >= 2 ? 0.45 + 0.12 * rnd(902) : 0;   // 겹 사이 시차(가장 안쪽 겹이 열리기 시작하는 때)
+  const G = nL >= 2 && !FR ? 0.45 + 0.12 * rnd(902) : 0;   // 카네이션형은 안팎 꽃잎이 함께 핀다   // 겹 사이 시차(가장 안쪽 겹이 열리기 시작하는 때)
   const warp = (t, kfn) => clamp1((t - G * kfn) / (1 - G * kfn));
   const ease = u => BP === 'spring' ? 1 - Math.pow(1 - Math.pow(u, 1.8), 3.2) : u * u * (3 - 2 * u);   // spring: 한동안 머금었다가 톡 벌어지고 천천히 자리 잡음(되돌아오는 넘침 없이 — 꽃잎이 서로 뚫지 않게)
   const SWR = BP === 'swirl' ? (0.5 + 0.35 * rnd(903)) * (rnd(904) < 0.5 ? 1 : -1) : 0;   // 풀리며 도는 각(라디안)
   const eOf = (t, kfn, d = 0) => {
     const w = warp(t, kfn), dd = BP === 'lop' ? d * (1 + 2.5 * (1 - w)) : d;   // 한쪽부터: 피는 동안만 둘레 시차를 크게(다 피면 원래대로)
-    const u = clamp1((w - dd - 0.12 * kfn) / 0.88); return ease(u);
+    const u = clamp1((w - dd - (FR ? 0 : 0.12 * kfn)) / 0.88); return ease(u);
   };
   const bloomMs = 7000 * (0.85 + 0.3 * rnd(905)) * (1 + 0.3 * (Math.min(nL, 4) - 1));   // 겹이 많을수록 천천히
 
@@ -362,7 +372,7 @@ function buildFlower(P) {
           else { ev = eOf(t, sp.kfn, delayAt(a)); const dphi = TILT * tiltW(a) * ev, dkap = 0.18 * kapW(a) * ev; [rv, zv] = profile(s, ev, sp.kfn, dphi, dkap); if (THIN) { colC[0] = ev; colC[1] = rv; colC[2] = zv; } }
           // 꽃잎 끝 장마다 다른 젖힘: 이웃이 겹치지 않는 가운데 띠에서만
           const excl = SP ? 0 : clamp1(((0.9 * step - hA) - Math.abs(da)) / (0.25 * step));
-          const dd = off * baseK + curl * tipF * excl * ev;
+          const dd = off * baseK + curl * tipF * excl * ev + (FR ? 0.022 * Math.sin(y / Math.max(0.02, hmax) * 7.5 + sp.k * 1.7) * sstep(0.25, 1, x / sp.len) * ev : 0);   // 카네이션형: 꽃잎 끝이 우글우글 물결친다
           const R = rv + nr * dd, Z = zv + nz * dd;
           pos.setXYZ(v, R * Math.cos(a), -R * Math.sin(a), Z);
         }
