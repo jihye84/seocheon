@@ -102,7 +102,7 @@ function buildFlower(P) {
   let F_tick = () => { };
   const group = new THREE.Group(); scene.add(group);
   const SP = !P.fused && (P.many || P.layers >= 3), NT = P.count * P.layers, step = TAU / P.count;
-  const FR = P.shape === 'frill' && !P.fused;   // 카네이션형
+  const FR = P.shape === 'frill' && P.cType === 'heart' && !P.fused;   // 카네이션형: 주름 속꽃잎 꽃심(heart)을 가진 주름꽃만 공처럼 핀다 — 다른 주름꽃은 예전처럼
   const nL = P.layers, rimR = FR ? 0.04 : P.cType === 'stamen' ? 0.035 : P.cType === 'bud' ? 0.045 : Math.max(0.045, P.cR * 0.8);   // 봉오리 속: 귤꼭지처럼 아주 작은 꽃심   // 꽃심 둘레: 꽃잎이 여기서 돋는다 (실 꽃술 꽃은 바늘구멍처럼 좁은 목에서 꽃잎이 모여 돋는다)
 
   /* 꽃잎 목록: 겹꽃(3겹 이상)은 앱처럼 황금각 나선으로 한 장씩, 1~2겹은 겹마다 고리로 */
