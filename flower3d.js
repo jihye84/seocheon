@@ -112,6 +112,8 @@ function buildFlower(P) {
   } else for (let k = 0; k < nL; k++) for (let n = 0; n < P.count; n++)
     specs.push({ k, n, kf: k, band: k, rot: P.L[k].rot + n * step, len: P.L[k].len, wmax: P.L[k].wmax });
   for (const s of specs) s.kfn = nL > 1 ? s.kf / (nL - 1) : 0;
+  const FUSED = !!P.fused; if (FUSED) { specs.splice(1); specs[0].rot = 0; }   // 통꽃: 꽃부리 하나
+  let profF = null, shapeCorolla = null;
 
   /* 꽃잎 그림: 장수가 적으면 한 장씩 따로, 많으면 겹(띠)마다 한 장을 그려 길이에 맞춰 늘려 쓴다 */
   const maxLen = Math.max(...P.L.map(l => l.len)), maxW = Math.max(...P.L.map(l => l.wmax));
@@ -195,6 +197,7 @@ function buildFlower(P) {
   const delayAt = a => LATE * (lateW(a) + 1) / 2;
   let eB = 0;   // 꽃 밑동 둘레가 넓어진 정도 — 꽃심·안쪽 꽃잎·바깥 꽃잎이 함께 쓴다
   function profile(sv, e, kfn, dphi = 0, dkap = 0) {
+    if (profF) return profF(sv, e);
     const s = Math.max(0, sv);
     const R0 = lerp(budR * 0.9, rimR + maxOff + 0.004, eB);   // 꽃잎이 돋는 둘레: 모든 겹·모든 각도가 같은 속도로 넓어진다 (겹 사이·꽃심 둘레에 바닥이 드러나지 않게)
     const [ro, zo] = bend(s, 0.95 + 0.42 * kfn + dphi, -0.75 + 0.2 * kfn + dkap);
@@ -224,6 +227,7 @@ function buildFlower(P) {
   const NS = NT > 100 ? 16 : NT > 48 ? 22 : 30, NTv = NT > 100 ? 7 : NT > 48 ? 11 : 18;   // 국화형처럼 꽃잎이 아주 많으면 꽃잎 한 장의 그물을 성기게(가는 꽃잎이라 티가 안 남) — 휴대폰에서도 매끄럽게
   const MERGE = NT > 100, bands = new Map(), merged = [];
   for (const sp of specs) {
+    if (FUSED) break;
     const T = petalTex(sp), sc = sp.len / T.len;
     const mat = new MAT({ ...FUZZ, map: T.map, bumpMap: T.bump, bumpScale: 3, alphaTest: 0.45, side: FRONT_IN ? THREE.FrontSide : THREE.BackSide, shadowSide: THREE.DoubleSide, roughness: 0.66, metalness: 0,
       emissive: 0xffffff, emissiveMap: T.map, emissiveIntensity: SHEER ? 0.5 : 0.4, transparent: true, opacity: SHEER ? 0.93 : 0.97, ...(SHEER ? { roughness: 0.85 } : {}) });   // 모든 꽃잎이 살짝 비친다: 소박한 꽃 93%, 무늬 있는 꽃 97%
@@ -261,7 +265,73 @@ function buildFlower(P) {
     back.receiveShadow = true; group.add(front, back); merged.push(geo);
   }
   const THIN = NT > 100, colC = [0, 0, 0];
+  /* ---------- 통꽃(나팔꽃·종꽃·도라지형): 꽃잎이 밑에서 하나로 붙은 꽃부리 ----------
+     2D 꽃부리 그림 한 장을 그대로 입힌 회전면. 그림의 '가운데에서 떨어진 거리'가 곧 꽃부리 면을 따라 잰 길이다.
+     붙은 깊이(f)에 따라: 나팔꽃은 가는 관이 길게 오르다 활짝 젖히고, 종꽃은 종처럼 부풀다 끝만 벌어지고, 얕은 통꽃은 별처럼 넓게 눕는다.
+     갈래 모양(통꽃 가장자리)은 그림의 투명도로 그대로 오린다 */
+  if (FUSED) {
+    const f = P.fused.f, kind = f > 0.7 ? 'trumpet' : f > 0.42 ? 'bell' : 'open';
+    const E = 1.15, S = LOW ? 768 : 1024;
+    const c = document.createElement('canvas'); c.width = c.height = S;
+    { const g = c.getContext('2d'); g.translate(S / 2, S / 2); g.scale(S / 2 / E, S / 2 / E); g.scale(1 / PX, 1 / PX); drawPetalOnly(g, P, PX, { g: 1, px: PX }, 0, 'all'); }   // 갈래마다 무늬까지 꽃부리 전체
+    const bump = veinBump(c);
+    // 바깥면(등)용 바탕빛: 그림을 크게 흐려 무늬를 지우고, 꽃부리 꼴(투명도)만 그대로
+    const pc = document.createElement('canvas'); pc.width = pc.height = S;
+    { const sm = document.createElement('canvas'); sm.width = sm.height = 24; sm.getContext('2d').drawImage(c, 0, 0, 24, 24);
+      const g = pc.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(sm, 0, 0, S, S); g.globalCompositeOperation = 'destination-in'; g.drawImage(c, 0, 0); freeCanvas(sm); }
+    const map = canvasTex(c), plain = canvasTex(pc);
+    // 꽃부리 몸매: 길이 자리 u(밑동에서 면을 따라 잰 거리)마다 면이 축에서 기운 각 φ. 봉오리 ↔ 활짝을 섞고, 쌓아 올려 (r, z)를 얻는다
+    const Lu = E - xs, uT = Math.max(0.08, f - xs), jit = rnd(950) - 0.5;
+    const phT = { trumpet: 0.09, bell: 0.3, open: 0.5 }[kind] + 0.05 * jit, phR = { trumpet: 1.55, bell: 1.3, open: 1.42 }[kind] + 0.08 * jit;
+    const phOpen = u => phT + (phR - phT) * sstep(uT * (kind === 'bell' ? 0.75 : 0.55), uT + (kind === 'bell' ? 0.1 : 0.16), u) + (kind === 'bell' ? 0.12 * Math.sin(Math.PI * clamp1(u / uT)) : 0);   // 종꽃: 관 가운데가 살짝 부푼다
+    const phBud = u => 0.07 - 0.6 * sstep(0.5 * Lu, Lu, u);   // 봉오리: 곧게 오르다 끝이 안으로 모여 닫힌다
+    const NU = 56, du = Lu / NU, LV = 48, tabs = new Map();
+    const tab = lv => {
+      let T = tabs.get(lv); if (T) return T;
+      const e = lv / LV, R = new Float32Array(NU + 1), Z = new Float32Array(NU + 1);
+      R[0] = lerp(rimR * 0.75, rimR + 0.004, e);
+      for (let i = 1; i <= NU; i++) { const u = (i - 0.5) * du, ph = lerp(phBud(u), phOpen(u), e); R[i] = Math.max(0.004, R[i - 1] + Math.sin(ph) * du); Z[i] = Z[i - 1] + Math.cos(ph) * du; }
+      T = [R, Z]; tabs.set(lv, T); return T;
+    };
+    profF = (sv, e) => {   // 다른 셈(꽃심 크기·꽃받침·술)도 이 몸매를 그대로 쓴다
+      const x = clamp1(e) * LV, l0 = Math.floor(x), w = x - l0, [R0, Z0] = tab(l0), [R1, Z1] = tab(Math.min(LV, l0 + 1));
+      const q = Math.max(0, Math.min(NU - 0.0001, Math.max(0, sv) / du)), i = Math.floor(q), a = q - i;
+      const r0 = lerp(R0[i], R0[i + 1], a), z0 = lerp(Z0[i], Z0[i + 1], a), r1 = lerp(R1[i], R1[i + 1], a), z1 = lerp(Z1[i], Z1[i + 1], a);
+      return [lerp(r0, r1, w), lerp(z0, z1, w), 0];
+    };
+    // 그물: 길이 NR줄 × 둘레 NTh칸. 꼭짓점마다 그림 자리(uv)는 고정, 모양만 피는 동안 바뀐다
+    const NR = 40, NTh = P.count * (LOW ? 18 : 24), V = (NR + 1) * (NTh + 1);
+    const pos = new Float32Array(V * 3), uvA = new Float32Array(V * 2), idx = [];
+    for (let i = 0; i <= NR; i++) for (let j = 0; j <= NTh; j++) {
+      const v = i * (NTh + 1) + j, s = xs + i / NR * Lu, th = j / NTh * TAU;
+      uvA[v * 2] = 0.5 + s * Math.cos(th) / (2 * E); uvA[v * 2 + 1] = 1 - (0.5 + s * Math.sin(th) / (2 * E));
+    }
+    for (let i = 0; i < NR; i++) for (let j = 0; j < NTh; j++) {
+      const a = i * (NTh + 1) + j, b = a + 1, cc = a + NTh + 1, d = cc + 1;
+      idx.push(a, b, cc, b, d, cc);   // 안쪽(윗면)이 앞면
+    }
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uvA, 2)); geo.setIndex(idx);
+    const mat = new MAT({ ...FUZZ, map, bumpMap: bump, bumpScale: 3, alphaTest: 0.45, side: THREE.FrontSide, shadowSide: THREE.DoubleSide, roughness: SHEER ? 0.85 : 0.66, metalness: 0,
+      emissive: 0xffffff, emissiveMap: map, emissiveIntensity: SHEER ? 0.5 : 0.4, transparent: true, opacity: SHEER ? 0.93 : 0.97 });
+    const front = new THREE.Mesh(geo, mat); front.castShadow = front.receiveShadow = true;
+    const back = new THREE.Mesh(geo, new MAT({ ...FUZZ, map: plain, alphaTest: 0.45, side: THREE.BackSide, roughness: 0.75, metalness: 0, emissive: 0xffffff, emissiveMap: plain, emissiveIntensity: SHEER ? 0.42 : 0.3, transparent: true, opacity: SHEER ? 0.93 : 0.97 }));
+    back.receiveShadow = true; group.add(front, back);
+    front.userData = { sp: specs[0], plainTex: plain }; petals.push(front);
+    const FURL = (0.9 + 0.8 * rnd(951)) * (rnd(952) < 0.5 ? 1 : -1);   // 봉오리는 갈래가 비틀려 감긴다(나팔꽃 봉오리처럼) — 피며 풀린다
+    shapeCorolla = t => {
+      const w = warp(t, 0), sw = SWR ? SWR * Math.pow(1 - w, 1.5) : 0;
+      for (let j = 0; j <= NTh; j++) {
+        const th = j / NTh * TAU, e = eOf(t, 0, delayAt(th)), furl = FURL * Math.pow(1 - e, 1.5);
+        for (let i = 0; i <= NR; i++) {
+          const v = i * (NTh + 1) + j, u = i / NR * Lu, [r, z] = profF(u, e), ang = th + furl * (u / Lu) + sw;
+          pos[v * 3] = r * Math.cos(ang); pos[v * 3 + 1] = -r * Math.sin(ang); pos[v * 3 + 2] = z;
+        }
+      }
+      geo.attributes.position.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere();
+    };
+  }
   function shapePetals(t) {
+    if (shapeCorolla) { shapeCorolla(t); return; }
     const NC = NS + 1;
     for (const m of petals) {
       const { sp, loc, hw, jit, curl } = m.userData, e = eOf(t, sp.kfn), pos = m.geometry.attributes.position, NR = pos.count / NC;
@@ -653,7 +723,7 @@ function buildFlower(P) {
   }
   // 이슬: 바깥 꽃잎 위에 맺혔다가 끝으로 굴러가 똑 떨어진다(2D와 같은 차례). 다 핀 뒤에만
   {
-    const outer = petals.filter(m => m.userData.sp.kfn < 0.2), NC = NS + 1, dew = [];
+    const outer = FUSED ? [] : petals.filter(m => m.userData.sp.kfn < 0.2), NC = NS + 1, dew = [];
     const dm = new THREE.MeshPhysicalMaterial({ color: 0xeef6ff, emissive: 0x2a3446, roughness: 0.04, metalness: 0, transparent: true, opacity: 0.5, clearcoat: 1, clearcoatRoughness: 0.03, specularIntensity: 1, depthWrite: false });
     const hm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
     const geoB = new THREE.SphereGeometry(1, 16, 10), geoH = new THREE.SphereGeometry(1, 8, 6);
