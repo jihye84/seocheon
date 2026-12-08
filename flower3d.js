@@ -172,8 +172,11 @@ function buildFlower(P) {
       for (let j = 0; j < jEnd; j++) {
         if (LO[j] < 0) continue;
         const ca = avg(CA, j), cb = avg(CB, j);
-        for (let i = 0; i < LO[j]; i++) { const o = (i * TEX + j) * 4; d2[o] = ca[0]; d2[o + 1] = ca[1]; d2[o + 2] = ca[2]; d2[o + 3] = 255; }
-        for (let i = HI[j] + 1; i < TEX; i++) { const o = (i * TEX + j) * 4; d2[o] = cb[0]; d2[o + 1] = cb[1]; d2[o + 2] = cb[2]; d2[o + 3] = 255; }
+        // 메우는 폭은 끝 쪽(jEnd)으로 갈수록 부드럽게 줄어 0이 된다 — 메운 곳이 뚝 끊기면 꽃잎 가장자리에 계단이 생긴다
+        const tp = 1 - sstep(0.45, 1, j / jEnd), ext2 = Math.round((HI[j] - LO[j]) * 0.5 * tp);
+        const eA = Math.min(LO[j], tp >= 1 ? LO[j] : ext2), eB = Math.min(TEX - 1 - HI[j], tp >= 1 ? TEX : ext2);
+        for (let i = LO[j] - eA; i < LO[j]; i++) { const o = (i * TEX + j) * 4; d2[o] = ca[0]; d2[o + 1] = ca[1]; d2[o + 2] = ca[2]; d2[o + 3] = 255; }
+        for (let i = HI[j] + 1; i <= HI[j] + eB; i++) { const o = (i * TEX + j) * 4; d2[o] = cb[0]; d2[o + 1] = cb[1]; d2[o + 2] = cb[2]; d2[o + 3] = 255; }
       }
       g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(img, 0, 0);
     }
