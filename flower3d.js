@@ -113,6 +113,13 @@ function buildFlower(P) {
   } else for (let k = 0; k < nL; k++) for (let n = 0; n < P.count; n++)
     specs.push({ k, n, kf: k, band: k, rot: P.L[k].rot + n * step, len: P.L[k].len, wmax: P.L[k].wmax });
   for (const s of specs) { s.kfn = nL > 1 ? s.kf / (nL - 1) : 0; s.len0 = s.len; }   // len0: 2D에 그려진 꽃잎 길이(그림을 늘릴 기준)
+  if (SP && !FR && !P.many && P.count >= 3) {   // 나선 겹꽃의 가장 바깥 한 바퀴: 황금각으로 놓으면 큰 꽃잎 두세 장만 삐죽 나와 세모·네모처럼 보인다 —
+    // 바깥 한 바퀴(꽃잎 수만큼)는 같은 길이·같은 벌어짐으로 둘레에 고르게 둘러 동그랗게
+    const o = specs.slice(0, P.count), L0 = Math.max(...o.map(q => q.len));
+    o.forEach((q, n) => { q.rot = n * step; q.len = L0; q.kfn = 0; q.ring = true; });
+    // 둘째 바퀴는 바깥 꽃잎 사이 틈마다 하나씩, 조금 짧게 — 둘레가 꽃잎 수의 두 배로 들쭉날쭉해져 각진 꼴이 사라진다
+    if (specs.length >= P.count * 2.5) specs.slice(P.count, P.count * 2).forEach((q, n) => { q.rot = (n + 0.5) * step; q.len = lerp(q.len, L0, 0.55); q.kfn = Math.min(q.kfn, 0.1); });
+  }
   if (FR && SP) {   // 카네이션형: 꽃심 자리에 작은 꽃잎 두 바퀴를 더 세워 공처럼 속을 채운다(납작한 그림 대신 3D로 선 속꽃잎)
     const Lz = P.L[nL - 1], ex = P.count * 2;
     const Lmx = Math.max(...P.L.map(l => l.len));
