@@ -213,7 +213,7 @@ function buildFlower(P) {
   const wave = salt => { const A = [1, 0.55, 0.3].map((w, i) => w * (0.6 + 0.8 * rnd(salt + i))), ph = [0, 1, 2].map(i => rnd(salt + 10 + i) * TAU), sum = A[0] + A[1] + A[2];
     return a => (A[0] * Math.cos(a + ph[0]) + A[1] * Math.cos(2 * a + ph[1]) + A[2] * Math.cos(3 * a + ph[2])) / sum; };
   const tiltW = wave(101), lateW = wave(202), kapW = wave(303);
-  const TILT = (0.1 + 0.08 * rnd(7)) * (SP ? 0.3 : 1),   // 나선 겹꽃은 기울기 흔들림을 작게 — 바깥 겹 꽃잎이 안쪽 겹 안으로 파고들지 않게
+  const TILT = (0.05 + 0.04 * rnd(7)) * (SP ? 0.3 : 1),   // 나선 겹꽃은 기울기 흔들림을 작게 — 바깥 겹 꽃잎이 안쪽 겹 안으로 파고들지 않게
         LATE = 0.07 + 0.06 * rnd(8);   // 한쪽으로 기운 정도, 둘레 따라 늦게 피는 정도
   const delayAt = a => LATE * (lateW(a) + 1) / 2;
   let eB = 0;   // 꽃 밑동 둘레가 넓어진 정도 — 꽃심·안쪽 꽃잎·바깥 꽃잎이 함께 쓴다
@@ -270,7 +270,7 @@ function buildFlower(P) {
     const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true;
     const salt = 1000 + sp.k * 37 + sp.n * 7;
     m.userData = { sp, loc, xs0: Math.max(xs, T.xa * sc), hw: x => T.hw(x / sc).map(w => w * sc), hraw: x => T.hwRaw(x / sc) * sc, xPeak: T.xPeak * sc,
-      jit: (rnd(salt) - 0.5) * (SP ? 0.15 : 0.12 * step),   // 제자리 안에서 조금 비켜 앉기
+      jit: (rnd(salt) - 0.5) * (SP ? 0.08 : 0.06 * step),   // 제자리 안에서 조금 비켜 앉기
       curl: (rnd(salt + 1) - 0.5) * 0.12 };                 // 꽃잎 끝이 살짝 젖혀지거나(−) 오므라짐(+)
     m.userData.plainTex = T.plain; petals.push(m);
     // 국화형(꽃잎 100장 넘게): 같은 그림을 쓰는 꽃잎끼리 한 그물로 묶어 그린다 — 그리는 횟수를 수백 번에서 몇 번으로(휴대폰에서 매끄럽게)
@@ -387,7 +387,7 @@ function buildFlower(P) {
           // 국화형처럼 가는 꽃잎은 한 장 안에서 각도 차이가 작아, 가운데 줄 값을 그 세로줄 모두에 쓴다(셈을 크게 줄임)
           let ev, rv, zv;
           if (THIN && r > 0) { ev = colC[0]; rv = colC[1]; zv = colC[2]; }
-          else { ev = eOf(t, sp.kfn, delayAt(a)); const dphi = TILT * tiltW(a) * ev, dkap = 0.18 * kapW(a) * ev; [rv, zv] = profile(s, ev, sp.kfn, dphi, dkap); if (THIN) { colC[0] = ev; colC[1] = rv; colC[2] = zv; } }
+          else { ev = eOf(t, sp.kfn, delayAt(a)); const dphi = TILT * tiltW(a) * ev, dkap = 0.09 * kapW(a) * ev; [rv, zv] = profile(s, ev, sp.kfn, dphi, dkap); if (THIN) { colC[0] = ev; colC[1] = rv; colC[2] = zv; } }
           // 꽃잎 끝 장마다 다른 젖힘: 이웃이 겹치지 않는 가운데 띠에서만
           const excl = SP ? 0 : clamp1(((0.9 * step - hA) - Math.abs(da)) / (0.25 * step));
           const dd = off * baseK + curl * tipF * excl * ev + (FR ? 0.022 * Math.sin(y / Math.max(0.02, hmax) * 7.5 + sp.k * 1.7) * sstep(0.25, 1, x / sp.len) * ev : 0);   // 카네이션형: 꽃잎 끝이 우글우글 물결친다
@@ -403,7 +403,7 @@ function buildFlower(P) {
   function radiusAtA(zq, t) {   // 실제 꽃잎과 같은 흔들림을 넣어, 둘레 여러 각도 가운데 가장 좁은 곳
     let best = 1e9;
     for (let q = 0; q < 16; q++) {
-      const a = q / 16 * TAU, ev = eOf(t, innermost.kfn, delayAt(a)), dp = TILT * tiltW(a) * ev, dk = 0.18 * kapW(a) * ev;
+      const a = q / 16 * TAU, ev = eOf(t, innermost.kfn, delayAt(a)), dp = TILT * tiltW(a) * ev, dk = 0.09 * kapW(a) * ev;
       let prev = profile(0, ev, innermost.kfn, dp, dk), r = null;
       for (let i = 1; i <= 60; i++) { const p = profile(i / 60 * 1.2, ev, innermost.kfn, dp, dk); if (p[1] >= zq) { const w = (zq - prev[1]) / ((p[1] - prev[1]) || 1); r = lerp(prev[0], p[0], w); break; } prev = p; }
       best = Math.min(best, r ?? prev[0]);
