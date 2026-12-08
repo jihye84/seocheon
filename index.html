@@ -757,6 +757,7 @@ function gen(seed, hue, palO, force) {
   // 핏줄무늬(난초·칸나처럼 꽃잎 밑동에서 갈라져 뻗는 줄): 이것도 따로 뽑는다
   const r4 = mulberry32(seed ^ 0x6a09e667);
   P.net = null;
+  P.gv = null;
   if (r4() < .15 && P.pal !== 6 && !force.flat && count <= 13) {
     const m = 3 + ((r4() * 5) | 0), N = [];
     for (let q = 0; q < m; q++) {
@@ -769,6 +770,8 @@ function gen(seed, hue, palO, force) {
     P.net = N; P.netCol = hsla(P.pal === 5 ? h : base[0] - 14, Math.min(85, (P.pal === 5 ? 55 : base[1]) + 10), vl + 4, .55);
     P.netEmboss = r4() < .45;   // 일부는 색 대신 입체로 돋은 핏줄
   }
+  // 둥근 꽃잎의 잎맥(쥐손이풀꽃처럼): 밑동에서 부챗살로 퍼져 가장자리 앞에서 갈라지고, 맥 사이를 가는 그물맥이 잇는다 — 매끈한 판처럼 보이지 않게
+  if (P.shape === 'round' && !P.fused && !P.net) P.gv = { n: count <= 6 ? 13 : count <= 9 ? 11 : 9, sd: (seed ^ 0x9e3779b9) >>> 0 };
   // 자잘한 술: 시계꽃처럼 둥글게 퍼지는 술 고리, 엉겅퀴처럼 솔처럼 모인 술 다발 (따로 뽑는다)
   const r5 = mulberry32(seed ^ 0x3c6ef372);
   P.tuft = null;
@@ -1882,13 +1885,55 @@ function drawFlower(g, P, R, o) {
   // 꽃잎 투명도: 3D와 같게 — 무늬가 소박하고 윤기 없는 꽃은 93%, 나머지는 97% (3D로 피울 수 있는 꽃만)
   const SHEER = !P.gloss && !P.breaker && !P.eye && !P.spots && !P.net && !P.fuzz;
   const GAp = g.globalAlpha * (PART || !is3DShape(P) ? 1 : SHEER ? .93 : .97); g.globalAlpha = GAp;
+  const GAd = g.globalAlpha * .02 / (SHEER ? .93 : .97);   // 3D 그림(PART)에서도 같은 비율로: 재질 투명도와 곱해 2%p
+  // 잎맥 모양(꽃잎 한 장, 꽃잎 축 x·너비 y 좌표): 굵은 맥 묶음(main)과 가는 그물맥(net)
+  const gvPath = (k, q, len, wid, hand) => {
+    const Wb = hand > 0 ? wobOf(k, q) : null, cv = P.curl + (Wb ? Wb[6] : 0);
+    const R = mulberry32((P.gv.sd ^ Math.imul(k + 3, 0x2f6b) ^ Math.imul(q + 5, 0x68e3)) >>> 0), rr = () => R() - .5;
+    const W = s => wid * Math.pow(Math.sin(Math.PI * Math.pow(Math.min(Math.max(s, .001), .999), P.a)), P.b);
+    const N = P.gv.n, w0 = Math.max(lw * .6, len * (px > 200 ? .01 : .012)), main = new Path2D(), net = new Path2D();
+    const rib = (pts, ws, P2) => {   // 굵기가 변하는 줄 한 가닥
+      const L = [], Rr = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a0 = pts[Math.max(0, i - 1)], a1 = pts[Math.min(pts.length - 1, i + 1)];
+        let nx = -(a1[1] - a0[1]), ny = a1[0] - a0[0]; const nl = Math.hypot(nx, ny) || 1; nx /= nl; ny /= nl;
+        L.push([pts[i][0] + nx * ws[i], pts[i][1] + ny * ws[i]]); Rr.push([pts[i][0] - nx * ws[i], pts[i][1] - ny * ws[i]]);
+      }
+      P2.moveTo(L[0][0], L[0][1]); for (const v of L) P2.lineTo(v[0], v[1]);
+      for (let i = Rr.length - 1; i >= 0; i--) P2.lineTo(Rr[i][0], Rr[i][1]); P2.closePath();
+    };
+    const V = [];
+    for (let i = 0; i < N; i++) {   // 부챗살: 가운데 맥은 끝까지, 옆 맥일수록 일찍 가장자리에 닿는다
+      const t0 = -.93 + 1.86 * (i + .5 + rr() * .35) / N, wob = rr() * .05, ph = R() * TAU, end = .97 - .1 * t0 * t0 + rr() * .02;
+      const y = s => (t0 * (.86 + .14 * s) + wob * Math.sin(s * 8 + ph) * s) * W(s) + cv * len * s * s;
+      V.push({ t0, y, end });
+      const pts = [], ws = [];
+      for (let s = .02; s <= end + 1e-6; s += .025) { pts.push([s * len, y(s)]); ws.push(w0 * (1.15 - .85 * Math.pow(s / end, .8)) * (Math.abs(t0) > .7 ? .75 : 1) / 2); }
+      rib(pts, ws, main);
+      if (px > 70 && R() < .8) {   // 바깥쪽에서 Y자로 갈라지는 곁맥
+        const s0 = .5 + R() * .25, d = (R() < .5 ? -1 : 1) * (.32 + R() * .2) / N * 1.86, bp = [], bw = [];
+        for (let s = s0; s <= Math.min(.97, end + .02) + 1e-6; s += .025) { const f = (s - s0) / (end - s0 + .02); bp.push([s * len, y(s) + d * Math.sin(Math.min(1, f * 1.6) * Math.PI / 2) * W(s)]); bw.push(w0 * .55 * (1 - .7 * f) / 2); }
+        if (bp.length > 2) rib(bp, bw, main);
+      }
+    }
+    if (px > 110) for (let i = 0; i + 1 < V.length; i++) {   // 그물맥: 이웃한 맥 사이를 비스듬히 잇는 가는 맥
+      const A = V[i], B = V[i + 1], m = 3 + ((R() * 4) | 0);
+      for (let z = 0; z < m; z++) {
+        const sa = .3 + R() * .6, sb = sa + (R() - .3) * .12; if (sa > A.end - .03 || sb > B.end - .03) continue;
+        const ax = sa * len, ay = A.y(sa), bx = sb * len, by = B.y(sb), mx = (ax + bx) / 2 + rr() * len * .03, my = (ay + by) / 2, pts = [], ws = [];
+        for (let u = 0; u <= 6; u++) { const t = u / 6, a1 = (1 - t) * (1 - t), a2 = 2 * (1 - t) * t, a3 = t * t; pts.push([a1 * ax + a2 * mx + a3 * bx, a1 * ay + a2 * my + a3 * by]); ws.push(w0 * .28 * (.6 + .4 * Math.sin(Math.PI * t))); }
+        rib(pts, ws, net);
+      }
+    }
+    return { main, net };
+  };
   for (let k = 0; k < (SP ? NT : P.layers); k++) { if (OC || (OP && k !== OP[0])) continue;
     let Ly = P.L[k], kf = k, top = k === P.layers - 1, band = k;
     if (SP) {    // 바깥(0)에서 안쪽으로: 길이·빛깔이 끊김 없이 이어지는 꽃잎 한 장
       kf = k / (NT - 1) * (P.layers - 1);
       const k0 = Math.floor(kf), k1 = Math.min(P.layers - 1, k0 + 1), f = kf - k0, A = P.L[k0], B = P.L[k1], mx = (a, b) => a + (b - a) * f;
       const th = A.th.map((v, i) => mx(v, B.th[i])), bh = A.bh.map((v, i) => mx(v, B.bh[i]));
-      Ly = { len: mx(A.len, B.len), wmax: mx(A.wmax, B.wmax), rot: k * 2.39996, tip: hsla(...th), base: hsla(...bh), edge: hsla(bh[0], bh[1], bh[2] - 20, .35), th };
+      Ly = { len: mx(A.len, B.len), wmax: mx(A.wmax, B.wmax), rot: k * 2.39996, tip: hsla(...th), base: hsla(...bh), edge: hsla(bh[0], bh[1], bh[2] - 20, .35), th, bh };
       top = k >= NT - P.count; band = Math.round(kf);
     }
     if (budS <= 0) break;
@@ -1912,7 +1957,7 @@ function drawFlower(g, P, R, o) {
     if (FU) { fill.addColorStop(0, P.throat); fill.addColorStop(Math.min(.45, FU.f * .6), Ly.base); fill.addColorStop(1, Ly.tip); }   // 가운데 목구멍이 깊어 보이게
     else { fill.addColorStop(0, Ly.base); fill.addColorStop(.3, Ly.base); fill.addColorStop(1, Ly.tip); }
     g.fillStyle = fill; g.strokeStyle = Ly.edge; g.lineWidth = lw * .8;
-    const vein = P.vein && px > 60 && P.count <= 21, fine = px > 110 && P.count <= 21;   // 꽃잎이 아주 많으면 잔결·잎맥은 생략(무겁고 보이지도 않음)
+    const vein = P.vein && !P.gv && px > 60 && P.count <= 21, fine = !P.gv && px > 110 && P.count <= 21;   // 꽃잎이 아주 많으면 잔결·잎맥은 생략(무겁고 보이지도 않음)
     // 꽃잎이 살짝 휘어 보이도록: 한쪽은 밝게, 한쪽은 그늘지게
     let curve = null;
     if (px > 48) {
@@ -1943,8 +1988,22 @@ function drawFlower(g, P, R, o) {
           for (const f of fine6 ? [1, .78, .58, .4, .24, .1] : [.9, .55, .2]) { g.translate(0, -sd * f); g.fill(path); g.translate(0, sd * f); }
           g.fillStyle = fill;
         }
+        const GV = P.gv && px > 40 && es > .3 ? gvPath(k, SP ? 0 : n % P.count, len, wid, hand) : null;
+        if (P.gv) g.globalAlpha = GAp - GAd;   // 잎맥이 아닌 곳은 2% 더 비친다
         g.fill(path);
         if (curve) { g.fillStyle = curve; g.fill(path); g.fillStyle = fill; }
+        if (P.gv) g.globalAlpha = GAp;
+        if (GV) {   // 잎맥: 먼저 꽃잎 빛으로 맥 자리를 메워 원래 투명도로 되돌리고, 그 위에 짙은 맥을 긋는다
+          g.save(); g.clip(path); const T = Ly.th, B = Ly.bh, fa = Math.min(1, (es - .3) / .4);
+          g.fillStyle = fill; g.fill(GV.main); g.fill(GV.net);
+          const vg = g.createLinearGradient(0, 0, len, 0);
+          vg.addColorStop(0, hsla(B[0] + 10, Math.min(92, B[1] + 18), Math.max(10, B[2] - 38), .78 * fa));
+          vg.addColorStop(.55, hsla(T[0] + 10, Math.min(92, T[1] + 16), Math.max(12, T[2] - 34), .64 * fa));
+          vg.addColorStop(1, hsla(T[0] + 10, Math.min(92, T[1] + 12), Math.max(14, T[2] - 26), .22 * fa));
+          g.fillStyle = vg; g.fill(GV.main);
+          g.globalAlpha = GAp * .7; g.fill(GV.net); g.globalAlpha = GAp;
+          g.restore(); g.fillStyle = fill;
+        }
         if (P.pico && px > 22 && es > .3) {   // 피코티: 안쪽만 보이게 오려서 테두리를 굵게 그으면 가장자리를 따라 가는 테가 된다
           const Q = P.pico, q0 = SP ? 0 : n % P.count, rq = z => (mix(Q.sd, k * 131 + q0 * 17 + z) % 1000) / 1000 - .5;
           g.save(); g.clip(path); g.strokeStyle = Q.col; g.lineJoin = 'round';
