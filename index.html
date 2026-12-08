@@ -1865,7 +1865,7 @@ function drawFlower(g, P, R, o) {
   // 손맛: 가까이 크게 볼 때만(꽃 반지름이 화면에서 140px을 넘을 때부터 서서히) 꽃잎마다 자리·길이·너비·기울기가 조금씩 어긋난다.
   // 사람 손으로 그린 듯 완벽하지 않은 대칭. 꽃마다·꽃잎마다 정해진 값이라 볼 때마다 같은 모습이다. 멀리 있는 꽃은 셈하지 않는다
   // 둥글고 넓은 꽃잎(둥근·부채·오목)은 겹쳐 놓으면 작은 어긋남도 크게 보여, 거의 반듯하게(30%)만 흐트러뜨린다
-  const hand = smooth(140, 320, px) * (P.shape === 'round' || P.shape === 'spoon' || P.shape === 'notch' ? .3 : 1) * (PART ? .4 : 1);   // 3D 꽃잎 그림은 덜 찌그러지게(3D 쪽 흔들림이 더해지므로)
+  const hand = smooth(140, 320, px) * (P.shape === 'round' || P.shape === 'spoon' || P.shape === 'notch' ? .3 : 1) * .4;   // 덜 찌그러지게(3D와 같게)
   const jit = (k, q) => {
     if (hand <= 0 || P.fused) return null;
     const hand0 = hand; { const hand = hand0 * (P.L[0] ? Math.max(.15, Math.min(1, 1.7 - 2.9 * P.L[0].wmax / Math.max(.01, P.L[0].len))) : 1);
@@ -1875,12 +1875,16 @@ function drawFlower(g, P, R, o) {
       .scaleSelf(1 + r(3) * .08 * hand, 1 + r(4) * .1 * hand); }                 // 길이·너비가 장마다 조금씩 다르다
   };
   // 가장자리 손맛은 꽃 전체 찌그러짐(hand)과 따로: 둥근 꽃잎도 선은 손으로 그린 듯 흔들리게
-  const handE = smooth(140, 320, px) * (P.shape === 'round' || P.shape === 'spoon' || P.shape === 'notch' ? .75 : 1) * (PART ? .6 : 1);
+  const handE = smooth(140, 320, px) * (P.shape === 'round' || P.shape === 'spoon' || P.shape === 'notch' ? .75 : 1) * .6;
   // 넓은 꽃잎(둥근·오목·세 장 꽃처럼 한 장이 크게 보이는 꽃)은 같은 비율로 일그러져도 훨씬 찌그러져 보이니, 넓을수록·장수가 적을수록 손맛을 덜어 낸다
   const wR = P.L[0] ? P.L[0].wmax / Math.max(.01, P.L[0].len) : .3, kW = Math.max(.14, Math.min(1, 1.7 - 2.9 * wR)) * (P.count <= 4 ? .8 : 1) * (P.layers >= 3 || P.many ? .85 : 1);
   const wobOf = (k, q) => { const r = z => (mix((P.seed ^ Math.imul(k + 7, 0x51ed)) >>> 0, q * 11 + z) % 1000) / 1000; return [(.04 + r(1) * .06) * handE * kW, (.04 + r(2) * .06) * handE * kW, 1.4 + r(3) * (kW < .7 ? .8 : 1.6), r(4) * TAU, 1.4 + r(5) * (kW < .7 ? .8 : 1.6), r(6) * TAU, (r(7) - .5) * .16 * handE * kW, .04 * handE * kW, (mix(P.seed, k * 131 + q) >>> 0)]; };
   // 겹꽃(3겹 이상)과 겹겹 꽃: 꽃잎을 겹마다 고리로 두르지 않고, 장미·동백·국화처럼 137.5°(황금각)씩 돌며 나선으로 한 장씩 붙인다
   const SP = !P.fused && (P.many || P.layers >= 3), NT = P.count * P.layers;
+  // 나선 겹꽃의 바깥 두 바퀴(3D와 같게): 가장 바깥 한 바퀴는 같은 길이로 둘레에 고르게, 둘째 바퀴는 그 틈마다 하나씩 조금 짧게 — 세모·네모로 보이지 않게
+  const RING = SP && !P.many && P.count >= 3 && !(P.shape === 'frill' && P.cType === 'heart'), RING2 = RING && NT >= P.count * 2.5;
+  const spLen = k => { const kf = k / (NT - 1) * (P.layers - 1), k0 = Math.floor(kf), k1 = Math.min(P.layers - 1, k0 + 1), f = kf - k0; return P.L[k0].len + (P.L[k1].len - P.L[k0].len) * f; };
+  let RL0 = 0; if (RING) for (let k = 0; k < P.count; k++) RL0 = Math.max(RL0, spLen(k));
   let lastBand = 0;
   // 꽃잎 투명도: 3D와 같게 — 무늬가 소박하고 윤기 없는 꽃은 93%, 나머지는 97% (3D로 피울 수 있는 꽃만)
   const SHEER = !P.gloss && !P.breaker && !P.eye && !P.spots && !P.net && !P.fuzz;
@@ -1935,6 +1939,8 @@ function drawFlower(g, P, R, o) {
       const th = A.th.map((v, i) => mx(v, B.th[i])), bh = A.bh.map((v, i) => mx(v, B.bh[i]));
       Ly = { len: mx(A.len, B.len), wmax: mx(A.wmax, B.wmax), rot: k * 2.39996, tip: hsla(...th), base: hsla(...bh), edge: hsla(bh[0], bh[1], bh[2] - 20, .35), th, bh };
       top = k >= NT - P.count; band = Math.round(kf);
+      if (RING && k < P.count) { Ly.rot = k * step; Ly.len = RL0; }
+      else if (RING2 && k < P.count * 2) { Ly.rot = (k - P.count + .5) * step; Ly.len += (RL0 - Ly.len) * .55; }
     }
     if (budS <= 0) break;
     const e = full ? 1 : clamp01((gr - .34 - kf * .07) / .5), es = e * e * (3 - 2 * e);
@@ -3139,7 +3145,7 @@ async function open3D(P, name, loc, kind, sp) {
   $('v3dName').textContent = name || D.name; $('v3dMotto').innerHTML = D.motto.map(esc).join('<br>'); $('v3dLoc').textContent = loc || '';
   const slow = setTimeout(() => { if (v3dOn && w.style.opacity !== '0') w.textContent = '3D 도구를 불러오는 데 시간이 걸리고 있어요. 잠시 뒤 다시 열어 보세요.'; }, 15000);
   try {
-    if (!v3dMod) v3dMod = await import('./flower3d.js?v=22');
+    if (!v3dMod) v3dMod = await import('./flower3d.js?v=23');
     if (!v3dOn) return;
     v3dMod.open3D(P, { name: name || D.name, motto: D.motto.map(esc).join('<br>'), loc: loc || '' });
     w.style.opacity = 0;
