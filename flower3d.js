@@ -155,12 +155,25 @@ function buildFlower(P) {
     { // 밑동(가장 넓은 자리의 3분의 2까지)은 그림의 빈 가장자리를 그 줄의 꽃잎 빛으로 메운다 —
       // 밑동을 옆으로 넓힐 때 투명한 가장자리까지 넓어져 구멍이 뚫려 보이지 않게
       const img = g.getImageData(0, 0, TEX, TEX), d2 = img.data, jEnd = Math.round(((qp0 + 0.5) / N * 0.67) * TEX);
+      // 메울 빛은 가장자리 한 점(테두리 붓선·계단 무늬가 섞여 줄마다 빛이 달라 꽃잎을 가로지르는 줄이 생겼다)이 아니라
+      // 조금 안쪽의 빛을, 이웃 줄과 고르게 섞어서 쓴다
+      const LO = new Int32Array(jEnd).fill(-1), HI = new Int32Array(jEnd).fill(-1), CA = new Float32Array(jEnd * 3), CB = new Float32Array(jEnd * 3);
       for (let j = 0; j < jEnd; j++) {
         let lo = -1, hi = -1; for (let i = 0; i < TEX; i++) if (d2[(i * TEX + j) * 4 + 3] > 200) { if (lo < 0) lo = i; hi = i; }
-        if (lo < 0) continue;
-        const o1 = (lo * TEX + j) * 4, o2 = (hi * TEX + j) * 4;
-        for (let i = 0; i < lo; i++) { const o = (i * TEX + j) * 4; d2[o] = d2[o1]; d2[o + 1] = d2[o1 + 1]; d2[o + 2] = d2[o1 + 2]; d2[o + 3] = 255; }
-        for (let i = hi + 1; i < TEX; i++) { const o = (i * TEX + j) * 4; d2[o] = d2[o2]; d2[o + 1] = d2[o2 + 1]; d2[o + 2] = d2[o2 + 2]; d2[o + 3] = 255; }
+        if (lo < 0) continue; LO[j] = lo; HI[j] = hi;
+        const inn = Math.max(2, Math.min(TEX >> 8, (hi - lo) >> 4));   // 테두리 붓선 바로 안쪽: 가장자리 빛띠와 이어지게
+        for (const [arr, i0, di] of [[CA, lo, 1], [CB, hi, -1]]) {
+          let r = 0, g2 = 0, b = 0, n = 0;
+          for (let z = inn; z < inn * 3; z++) { const o = ((i0 + di * z) * TEX + j) * 4; r += d2[o]; g2 += d2[o + 1]; b += d2[o + 2]; n++; }
+          arr[j * 3] = r / n; arr[j * 3 + 1] = g2 / n; arr[j * 3 + 2] = b / n;
+        }
+      }
+      const SM = Math.max(3, TEX >> 6), avg = (arr, j) => { const c = [0, 0, 0]; let n = 0; for (let q = j - SM; q <= j + SM; q++) if (q >= 0 && q < jEnd && LO[q] >= 0) { c[0] += arr[q * 3]; c[1] += arr[q * 3 + 1]; c[2] += arr[q * 3 + 2]; n++; } return c.map(v => v / Math.max(1, n)); };
+      for (let j = 0; j < jEnd; j++) {
+        if (LO[j] < 0) continue;
+        const ca = avg(CA, j), cb = avg(CB, j);
+        for (let i = 0; i < LO[j]; i++) { const o = (i * TEX + j) * 4; d2[o] = ca[0]; d2[o + 1] = ca[1]; d2[o + 2] = ca[2]; d2[o + 3] = 255; }
+        for (let i = HI[j] + 1; i < TEX; i++) { const o = (i * TEX + j) * 4; d2[o] = cb[0]; d2[o + 1] = cb[1]; d2[o + 2] = cb[2]; d2[o + 3] = 255; }
       }
       g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(img, 0, 0);
     }
