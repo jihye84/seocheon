@@ -915,8 +915,20 @@ addEventListener('resize', resize);
 // 휴대폰이 GPU를 잠깐 빼앗았다 돌려주면(다른 앱 전환 등) 비워 둔 캔버스 대신 꽃을 새로 만든다
 renderer.domElement.addEventListener('webglcontextlost', e => e.preventDefault());
 renderer.domElement.addEventListener('webglcontextrestored', () => { if (running && F) { const P = F.P; buildFlower(P); lastT = -1; } });
-let lastTap = 0;
-renderer.domElement.addEventListener('pointerup', e => { const t = performance.now(); if (t - lastTap < 320) camHome(); lastTap = t; });   // 두 번 톡: 처음 보던 각도로
+// 두 번 톡: 처음 보던 각도로 — 손가락 하나로 짧게, 거의 제자리에서 두 번 두드렸을 때만.
+// (두 손가락으로 오므려 확대하면 손가락 두 개가 거의 함께 떨어져 '두 번 톡'으로 잘못 읽혀 처음 각도로 튕겼다)
+const downs = new Map(); let lastTap = null, multi = false;
+renderer.domElement.addEventListener('pointerdown', e => { downs.set(e.pointerId, [e.clientX, e.clientY, performance.now()]); if (downs.size > 1) { multi = true; lastTap = null; } });
+const tapEnd = e => {
+  const d = downs.get(e.pointerId); downs.delete(e.pointerId);
+  if (e.type !== 'pointerup' || !d) { if (!downs.size) multi = false; return; }
+  const t = performance.now(), tap = !multi && t - d[2] < 260 && Math.hypot(e.clientX - d[0], e.clientY - d[1]) < 12;
+  if (!downs.size) multi = false;
+  if (!tap) { lastTap = null; return; }
+  if (lastTap && t - lastTap[2] < 320 && Math.hypot(e.clientX - lastTap[0], e.clientY - lastTap[1]) < 40) { camHome(); lastTap = null; }
+  else lastTap = [e.clientX, e.clientY, t];
+};
+renderer.domElement.addEventListener('pointerup', tapEnd); renderer.domElement.addEventListener('pointercancel', tapEnd);
 export function open3D(P, info) {
   $('v3dName').textContent = info.name; $('v3dMotto').innerHTML = info.motto; $('v3dLoc').textContent = info.loc || '';
   running = true; resize();
