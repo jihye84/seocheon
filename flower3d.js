@@ -116,9 +116,9 @@ function buildFlower(P) {
   if (SP && !FR && !P.many && P.count >= 3) {   // 나선 겹꽃의 가장 바깥 한 바퀴: 황금각으로 놓으면 큰 꽃잎 두세 장만 삐죽 나와 세모·네모처럼 보인다 —
     // 바깥 한 바퀴(꽃잎 수만큼)는 같은 길이·같은 벌어짐으로 둘레에 고르게 둘러 동그랗게
     const o = specs.slice(0, P.count), L0 = Math.max(...o.map(q => q.len));
-    o.forEach((q, n) => { q.rot = n * step; q.len = q.len0 = L0; q.kfn = 0; q.ring = true; });   // len0도: 2D가 이제 이 길이로 그린다
+    o.forEach((q, n) => { q.rot = n * step; q.len = q.len0 = L0; q.kfn = 0; q.ring = 1; });   // len0도: 2D가 이제 이 길이로 그린다
     // 둘째 바퀴는 바깥 꽃잎 사이 틈마다 하나씩, 조금 짧게 — 둘레가 꽃잎 수의 두 배로 들쭉날쭉해져 각진 꼴이 사라진다
-    if (specs.length >= P.count * 2.5) specs.slice(P.count, P.count * 2).forEach((q, n) => { q.rot = (n + 0.5) * step; q.len = q.len0 = lerp(q.len, L0, 0.55); q.kfn = Math.min(q.kfn, 0.1); });
+    if (specs.length >= P.count * 2.5) specs.slice(P.count, P.count * 2).forEach((q, n) => { q.rot = (n + 0.5) * step; q.len = q.len0 = lerp(q.len, L0, 0.55); q.kfn = Math.min(q.kfn, 0.1); q.ring = 2; });
   }
   if (FR && SP) {   // 카네이션형: 꽃심 자리에 작은 꽃잎 두 바퀴를 더 세워 공처럼 속을 채운다(납작한 그림 대신 3D로 선 속꽃잎)
     const Lz = P.L[nL - 1], ex = P.count * 2;
@@ -390,7 +390,8 @@ function buildFlower(P) {
         const hA = hmax * ws / rho, tipF = sstep(0.55, 1.0, x / sp.len);
         for (let r = 0; r < NR; r++) {
           const v = r * NC + c, y = loc[v * 2 + 1];
-          const off = SP ? sp.k * dSP : sp.k * LG + clamp1((hp - y) / (hp + hn)) * GAP;
+          // 고르게 두른 바깥 두 바퀴: 차례로 포개면 첫 꽃잎만 양옆에 덮인다 — 카메라 조리개처럼 꽃잎마다 한쪽은 위, 한쪽은 아래로(점대칭)
+          const off = SP ? (sp.ring ? (sp.ring - 1 + 0.95 * clamp1((hp - y) / (hp + hn))) * P.count * dSP : sp.k * dSP) : sp.k * LG + clamp1((hp - y) / (hp + hn)) * GAP;
           const lim = SP ? 0.95 * Math.PI : 0.92 * step, da = Math.max(-lim, Math.min(lim, y * ws / rho));   // 꽃잎 한 장은 제 자리(이웃 꽃잎 자리까지)를 넘어 둘러 감기지 않는다
           const a = sp.rot + jit + tw + da + (SWR ? SWR * Math.pow(1 - warp(t, sp.kfn), 1.5) : 0);   // 말린 우산: 겹째로 돌며 풀린다
           // 이 각도의 흔들림: 기울기(더 서거나 눕기), 휨, 늦게 피기 — 같은 각도면 어느 꽃잎이든 같다

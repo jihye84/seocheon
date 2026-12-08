@@ -1931,7 +1931,15 @@ function drawFlower(g, P, R, o) {
     }
     return { main, net };
   };
-  for (let k = 0; k < (SP ? NT : P.layers); k++) { if (OC || (OP && k !== OP[0])) continue;
+  // 고르게 두른 바퀴(RING)는 차례로 그리면 첫 꽃잎만 양옆에 덮인다 — 바퀴를 다 그린 뒤 첫 꽃잎을 마지막 꽃잎과 겹친 자리에만 한 번 더 그려
+  // 꽃잎마다 한쪽은 위, 한쪽은 아래(조리개처럼, 점대칭)
+  const KS = [];
+  if (SP && RING) {
+    const c = P.count, ring = (a, b) => { for (let k = a; k < b; k++) KS.push([k, 0]); KS.push([a, b - 1]); };
+    ring(0, c); if (RING2) ring(c, 2 * c);
+    for (let k = RING2 ? 2 * c : c; k < NT; k++) KS.push([k, 0]);
+  } else for (let k = 0; k < (SP ? NT : P.layers); k++) KS.push([k, 0]);
+  for (const [k, RD] of KS) { if (OC || (OP && k !== OP[0]) || (RD && OP)) continue;
     let Ly = P.L[k], kf = k, top = k === P.layers - 1, band = k;
     if (SP) {    // 바깥(0)에서 안쪽으로: 길이·빛깔이 끊김 없이 이어지는 꽃잎 한 장
       kf = k / (NT - 1) * (P.layers - 1);
@@ -1978,6 +1986,10 @@ function drawFlower(g, P, R, o) {
     const seam = !FU && !SP && P.count >= 5, SK = seam ? Math.min(Math.floor((P.count - 1) / 2), 3) : 0;
     for (let n = 0; n < (SP ? 1 : P.count + SK); n++) { if (OP && OP[1] !== 'all' && n !== OP[1]) continue;   // 'all': 통꽃 꽃부리 한 장(갈래마다 무늬까지) — 3D용
       g.save(); if (GF) g.transform(GF[0], GF[1], GF[2], GF[3], 0, 0); g.rotate(OP && OP[1] !== 'all' ? 0 : Ly.rot + n * step + twist);
+      if (RD) {   // 바퀴의 첫 꽃잎을 마지막 꽃잎 위에: 마지막 꽃잎(한 칸 앞)과 겹친 자리만
+        const M = new DOMMatrix().rotateSelf(-step * 180 / Math.PI), Jm = jit(RD, 0), cp = new Path2D();
+        cp.addPath(hand > 0 ? petalPath(len, wid, P, wobOf(RD, 0)) : path0, Jm ? M.multiplySelf(Jm) : M); g.clip(cp);
+      }
       if (n >= P.count) {
         const j = n - P.count, cp = new Path2D();
         for (let m = P.count - SK + j; m < P.count; m++) { const M = new DOMMatrix().rotateSelf((m - n) * step * 180 / Math.PI), Jm = jit(k, m); cp.addPath(pathOf(m), Jm ? M.multiplySelf(Jm) : M); }
@@ -3145,7 +3157,7 @@ async function open3D(P, name, loc, kind, sp) {
   $('v3dName').textContent = name || D.name; $('v3dMotto').innerHTML = D.motto.map(esc).join('<br>'); $('v3dLoc').textContent = loc || '';
   const slow = setTimeout(() => { if (v3dOn && w.style.opacity !== '0') w.textContent = '3D 도구를 불러오는 데 시간이 걸리고 있어요. 잠시 뒤 다시 열어 보세요.'; }, 15000);
   try {
-    if (!v3dMod) v3dMod = await import('./flower3d.js?v=23');
+    if (!v3dMod) v3dMod = await import('./flower3d.js?v=24');
     if (!v3dOn) return;
     v3dMod.open3D(P, { name: name || D.name, motto: D.motto.map(esc).join('<br>'), loc: loc || '' });
     w.style.opacity = 0;
