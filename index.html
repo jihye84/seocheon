@@ -2293,7 +2293,8 @@ function drawFlower(g, P, R, o) {
         g.fillStyle = 'rgba(255,255,255,.07)'; g.fill(path);
         g.clip(path); g.strokeStyle = 'rgba(255,255,255,.13)'; g.lineWidth = lw * 7; g.stroke(path);   // 가장자리가 보송하게 번짐
         g.restore(); g.fillStyle = fill;
-        g.save(); g.globalAlpha = GAp * ((es - .6) / .4); g.strokeStyle = 'rgba(255,255,255,.3)'; g.lineWidth = lw * .6; g.lineCap = 'round'; g.beginPath();
+        // 3D 꽃잎 그림(PART)은 반투명을 오려 내므로(알파 0.45 미만은 버림) 잔털을 조금 진하게 — 2D처럼 가장자리에 은빛 잔털이 남게
+        g.save(); g.globalAlpha = GAp * ((es - .6) / .4); g.strokeStyle = PART ? 'rgba(236,236,248,.62)' : 'rgba(255,255,255,.3)'; g.lineWidth = lw * (PART ? .75 : .6); g.lineCap = 'round'; g.beginPath();
         if (FU) for (let q = 0; q < P.fuzz.length * P.count; q++) {   // 통꽃 테두리 둘레에 잔털
           const th = (q + .5) / (P.fuzz.length * P.count) * TAU, rho = corollaRho(th, len, P, G) * .985;
           const hh = P.fuzz[q % P.fuzz.length][2] * len, x = Math.cos(th) * rho, y = Math.sin(th) * rho;
