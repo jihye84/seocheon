@@ -2613,14 +2613,14 @@ RUIN.P = gen(RUIN.seed, RUIN.hue, RUIN.pal, RUIN.force); RUIN.P.motto = RUIN.mot
 
 /* 특별한 칸: 신화 속 꽃, 받은 링크의 꽃, 내 꽃 */
 const specials = new Map(), tagSp = new Map();
-let friendFirst = true, tourOn = false, tourSp = null, tourPrev = null, selSp = null;   // selSp: 꽃구경 멈춤 중 고른 꽃(꽃구경 꽃과 똑같이 또렷하게·후광과 함께 그린다)
+let friendFirst = true, tourOn = false, tourSp = null, tourPrev = null, selSp = null, focSp = null;   // focSp: 꽃밭에서 고른 들꽃(또렷하게·후광과 함께)   // selSp: 꽃구경 멈춤 중 고른 꽃(꽃구경 꽃과 똑같이 또렷하게·후광과 함께 그린다)
 const friendDiffers = () => !!(user && friend && (friend.seed !== user.seed || friend.color !== user.color || friend.name !== user.name));
 function refreshSpecials() {
   specials.clear();
   for (const m of MYTHS) specials.set(keyOf(m.i, m.j), m);
   if (isWarden(user)) specials.set(keyOf(RUIN.i, RUIN.j), RUIN);
   for (const [k, t] of tagSp) if (!specials.has(k)) specials.set(k, t);   // 이름표가 달린 꽃
-  for (const t of [tourPrev, tourSp, selSp]) if (t && !specials.has(keyOf(t.i, t.j))) specials.set(keyOf(t.i, t.j), t);   // 꽃 감상에서 방금 본 꽃과 지금 피어나는 꽃
+  for (const t of [tourPrev, tourSp, selSp, focSp]) if (t && !specials.has(keyOf(t.i, t.j))) specials.set(keyOf(t.i, t.j), t);   // 꽃 감상에서 방금 본 꽃과 지금 피어나는 꽃
   if (user) specials.set(keyOf(user.i, user.j), user);
   if (friend && !(user && user.seed === friend.seed && !friendFirst)) specials.set(keyOf(friend.i, friend.j), friend);   // 나와 같은 꽃을 가진 친구: 링크로 왔을 때는 친구 꽃부터
 }
@@ -3780,8 +3780,8 @@ function tmSync() {
   $('tmMine').textContent = user ? '내 꽃 보러 가기' : '내 꽃 찾기';
   $('tm3d').hidden = !(P && can3D(P)); $('tmSave').classList.toggle('wide', $('tm3d').hidden);
 }
-function drawTourSel() {   // 고른 꽃에 조명: 둘레는 살며시 어두워지고, 그 꽃만 따스한 빛을 받는다
-  const c = tourSel, [x, y] = screenOf(c.cx, c.cy), r = c.size * cam.ppu * .56, k = Math.min(1, (now - (c.at || 0)) / .7), a = .55 + .2 * Math.sin(now * 2.4);
+function drawTourSel(c = tourSel) {   // 고른 꽃에 조명: 둘레는 살며시 어두워지고, 그 꽃만 따스한 빛을 받는다
+  const [x, y] = screenOf(c.cx, c.cy), r = c.size * cam.ppu * .56, k = Math.min(1, (now - (c.at || 0)) / .7), a = .55 + .2 * Math.sin(now * 2.4);
   ctx.save(); ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   ctx.globalCompositeOperation = 'lighter';
   const lit = ctx.createRadialGradient(x, y - r * .15, 0, x, y, r * 1.05); lit.addColorStop(0, `rgba(255,240,215,${.12 * k})`); lit.addColorStop(1, 'rgba(255,240,215,0)');
@@ -3970,7 +3970,9 @@ $('albumSave').onclick = async () => {
 
 /* ---------- 초점 맞추기 ---------- */
 function focusCell(i, j, opts = {}) {
-  const [x, y, size, seed, sp] = cellCenter(i, j);
+  let [x, y, size, seed, sp] = cellCenter(i, j); if (sp && sp.kind === 'tour') sp = null;   // 꽃구경·고른 꽃 조명용 그림은 그냥 들꽃
+  // 고른 들꽃도 꽃구경 꽃과 같은 조명: 흐린 작은 그림을 늘려 쓰지 않고 또렷하게 새로 그리고 빛깔 후광을 두른다
+  focSp = sp ? null : focSp && focSp.i === i && focSp.j === j ? focSp : { kind: 'tour', name: '', seed, i, j, cx: x, cy: y, size, P: cellP(i, j, seed), bloomT: now - 60, at: now }; refreshSpecials();
   const same = focus && focus.i === i && focus.j === j && cam.ppu > focusPPU(size) * .6;
   focus = { i, j, x, y, size, seed, sp, kind: sp ? sp.kind : 'other' };
   if (pair) exitPair();
@@ -4601,7 +4603,7 @@ function drawFocusVeil() {
   // 꽃구경을 멈추고 옆 꽃을 고르면 장막의 가운데도 그 꽃으로 옮긴다(고른 꽃이 장막 그늘에 들지 않게)
   const S = tourPaused && tourSel ? { x: tourSel.cx, y: tourSel.cy, size: tourSel.size, sp: 1 } : focus;
   if (!S) return;
-  const fo = smooth(90, 260, cam.ppu) * (S.sp ? 1 : .7) * (S === focus || !tourSel.at ? 1 : Math.min(1, (now - tourSel.at) / .7));
+  const fo = smooth(90, 260, cam.ppu) * (S.sp || focSp ? 1 : .7) * (S === focus || !tourSel.at ? 1 : Math.min(1, (now - tourSel.at) / .7));
   if (fo <= 0) return;
   const [sx, sy] = screenOf(S.x, S.y), R = cam.ppu * S.size / 2;
   const vg = ctx.createRadialGradient(sx, sy, R * 1.05, sx, sy, R * 3.2);
@@ -4760,6 +4762,7 @@ function frame(ms) {
   }
   drawGuide();
   if (tourPaused && tourSel) drawTourSel();
+  else if (!tourOn && focSp && focus && focus.i === focSp.i && focus.j === focSp.j && cam.ppu > 90) drawTourSel(focSp);   // 꽃밭에서 고른 들꽃에도 같은 조명
   tourTick();
   firstFrame = false;
   requestAnimationFrame(frame);
