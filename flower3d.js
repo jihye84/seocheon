@@ -454,7 +454,9 @@ function buildFlower(P) {
     const sepPt = (s, y, th, e, out, dph = 0) => {   // 꽃받침 몸매 위의 한 점
       const R0 = profile(0, e, 0)[0] + 0.004, [ro, zo] = bend(s, phiO + dph, 0.15),   // 꽃받기 술잔 테두리에서 돋는다
         rb = R0 + 0.075 * Math.pow(Math.sin(Math.PI * Math.min(1, s / 1.12)), 0.75);
-      const rho = lerp(rb, R0 + ro, e) + GAP * 1.8 * lerp(1, 0.4, e), z = lerp(0.97 * s, zo, e) - GAP * 1.8 * e - 0.01;
+      // 밑동은 꽃받기 아래로 조금 파고들어 돋는다 — 꽃받기와 꽃받침 사이에 꽃잎 빛 고리가 비치지 않게
+      const tuck = R0 * 0.4 * (1 - sstep(0, 0.14, s)) * e;
+      const rho = lerp(rb, R0 + ro, e) + GAP * 1.8 * lerp(1, 0.4, e) - tuck, z = lerp(0.97 * s, zo, e) - GAP * 1.8 * e - 0.01 - tuck * 0.3;
       const a = th + 1.25 * s * Math.pow(1 - e, 1.6) + y / rho;
       out.set(rho * Math.cos(a), -rho * Math.sin(a), z); return out;
     };
@@ -526,7 +528,7 @@ function buildFlower(P) {
       for (let n = 0; n < nS; n++) {
         const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 22, 8), mat); m.castShadow = m.receiveShadow = true;
         m.userData = { th: rot0 + n * stepS + (rnd(600 + n) - 0.5) * 0.12 * stepS, lf: 0.86 + 0.28 * rnd(650 + n), dph: (rnd(700 + n) - 0.5) * 0.16,
-          wf: 0.8 + 0.35 * rnd(720 + n), asym: (rnd(740 + n) - 0.5) * 0.25, twist: (rnd(760 + n) - 0.5) * 0.5, curl: 0.06 + 0.14 * rnd(780 + n), wob: rnd(800 + n) * TAU };
+          wf: 0.8 + 0.35 * rnd(720 + n), asym: (rnd(740 + n) - 0.5) * 0.25, twist: (rnd(760 + n) - 0.5) * 0.5, curl: 0.06 + 0.14 * rnd(780 + n), wob: rnd(800 + n) * TAU, ord: n };
         group.add(m); sepals.push(m);
       }
       shapeSepals = t => {
@@ -539,10 +541,13 @@ function buildFlower(P) {
             const prof = Math.pow(Math.sin(Math.PI * Math.pow(Math.min(1, 0.04 + q * 0.96), 0.72)), 0.62) * (1 + 0.05 * Math.sin(q * 11 + U.wob));   // 창끝 꼴: 밑동 가까이에서 가장 넓고 끝은 뾰족
             const half = W * U.wf * prof * (1 + U.asym * side);
             const rho = lerp(budR + 0.075 * Math.pow(Math.sin(Math.PI * Math.min(1, s / 1.12)), 0.75), lerp(budR * 0.9, rimR * 0.85, e) + bend(s, phiO, 0.35)[0], e);
-            const cap = 0.46 * stepS * rho, hw = half * cap / Math.sqrt(half * half + cap * cap);   // 이웃과 겹치지 않게 부드럽게 줄인다(딱 잘린 직선 없이)
+            // 밑동은 이웃 꽃받침과 살짝 겹쳐 꽃받기를 빙 둘러 감싼다 — 밑동이 가늘어 꽃받침끼리 떨어져 보이고 그 틈으로 꽃잎이 비치지 않게
+            const bK = 1 - sstep(0.05, 0.38, q), halfB = Math.max(half, 0.62 * stepS * rho * bK);
+            const cap = (0.46 + 0.2 * bK) * stepS * rho, hw = halfB * cap / Math.sqrt(halfB * halfB + cap * cap);   // 위쪽은 이웃과 겹치지 않게 부드럽게 줄인다(딱 잘린 직선 없이)
             sepPt(s, side * hw, U.th + U.twist * q * q * e * 0.15, e, tmp, U.dph * e - U.curl * q * q * q * e);   // 끝이 살짝 젖혀진다
             // 가로로 오목한 잔: 가장자리가 꽃 쪽으로 조금 들려 가운데 잎맥이 골이 된다
             tmp.z += 0.018 * hw / Math.max(0.01, W) * side * side * Math.sin(Math.PI * Math.min(1, q * 1.1)) * e;
+            tmp.z -= 0.0012 * U.ord * bK;   // 겹친 밑동이 서로 깜빡이지 않게 한 장씩 아주 조금 아래로
             pos.setXYZ(v, tmp.x, tmp.y, tmp.z);
           }
           pos.needsUpdate = true; m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere();
