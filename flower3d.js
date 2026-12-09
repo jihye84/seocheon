@@ -773,7 +773,9 @@ function buildFlower(P) {
     const kfI = innermost.kfn;
     for (const [a, L0, wv, ph] of T.F) {
       const dphi = TILT * tiltW(a), dkap = 0.18 * kapW(a), L = Math.min(L0, rEdge(a) * 0.82), pts = [];
-      let sL = 0.05; while (sL < 1.2 && profile(sL, 1, kfI, dphi, dkap)[0] < L) sL += 0.01;
+      // 안쪽 꽃잎이 곧게 선 잔이면 반지름이 L에 끝내 못 미쳐 술이 꽃잎 끝 너머 허공으로 솟았다 — 안쪽 꽃잎 길이의 75%에서 멈춘다(이발)
+      const sMax = Math.min(1.2, innermost.len * 0.75);
+      let sL = 0.05; while (sL < sMax && profile(sL, 1, kfI, dphi, dkap)[0] < L) sL += 0.01;
       for (let z = 0; z <= NSEG; z++) {
         const u = z / NSEG, sv = 0.015 + (sL - 0.015) * u;
         const [rv, zv] = profile(sv, 1, kfI, dphi, dkap), [r1, z1] = profile(sv + 0.01, 1, kfI, dphi, dkap), [r2, z2] = profile(Math.max(0, sv - 0.01), 1, kfI, dphi, dkap);
