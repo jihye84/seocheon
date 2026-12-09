@@ -228,6 +228,24 @@ function buildFlower(P) {
   const delayAt = a => LATE * (lateW(a) + 1) / 2;
   let eB = 0;   // 꽃 밑동 둘레가 넓어진 정도 — 꽃심·안쪽 꽃잎·바깥 꽃잎이 함께 쓴다
   const CUP0 = 1.02 + 0.1 * rnd(960), CUPK = -0.5 - 0.1 * rnd(961);   // 꽃마다 조금씩 다른 잔 깊이
+  // 위에서 내려다본 3D가 2D 그림과 겹쳐지게: 겹마다 다 핀 꽃잎 끝이 닿는 반지름을 2D의 꽃잎 길이 비율에 맞춘다.
+  // 예전엔 안쪽 겹일수록 곧게 세워(최대 +0.4rad) 위에서 보면 안쪽 겹이 작은 잔으로 쪼그라들었다 — 바깥 겹보다 눕지는 않되, 2D만큼 닿을 때까지만 세운다
+  let CUPT = null;
+  const cupA = kfn => {
+    if (!CUPT) {
+      const R0f = rimR + maxOff + 0.004, Lk = q => { const kf = q * (nL - 1), k0 = Math.floor(kf), k1 = Math.min(nL - 1, k0 + 1); return P.L[k0].len + (P.L[k1].len - P.L[k0].len) * (kf - k0); };
+      const reach = (S, a, k) => R0f + bend(S, a, k)[0], L0 = Lk(0), r0 = reach(Math.max(0.2, L0 - xs), CUP0, CUPK);
+      CUPT = [];
+      for (let i = 0; i <= 20; i++) {
+        const q = i / 20, L = Lk(q), S = Math.max(0.1, L - xs), k = CUPK + 0.2 * q, Rt = r0 * L / L0 * (1 - 0.05 * q);   // 안쪽일수록 아주 조금 더 서게(입체감)
+        let lo = CUP0 + 0.04 * q, hi = CUP0 + 0.4 * q;
+        if (reach(S, lo, k) <= Rt) { CUPT.push(lo); continue; }
+        for (let it = 0; it < 30; it++) { const m = (lo + hi) / 2; if (reach(S, m, k) > Rt) lo = m; else hi = m; }
+        CUPT.push((lo + hi) / 2);
+      }
+    }
+    const f = clamp1(kfn) * 20, i = Math.min(19, Math.floor(f)); return CUPT[i] + (CUPT[i + 1] - CUPT[i]) * (f - i);
+  };
   function profile(sv, e, kfn, dphi = 0, dkap = 0) {
     if (profF) return profF(sv, e);
     const s = Math.max(0, sv);
@@ -237,7 +255,7 @@ function buildFlower(P) {
     // 꽃잎은 곧게 뻗고 길이가 모두 같아, 옆에서 보면 끝이 꽃받기를 가운데로 한 동그라미 위에 놓인다(동그란 방사형)
     const tier = Math.round(clamp1(kfn / 1.3) * 77), tipA = (7.5 + tier) * Math.PI / 180;   // 1도 간격, 가장 바깥은 수평에서 7.5도 위(양쪽이 165도 벌어짐)
     const [ro, zo] = FR ? bend(s, tipA + dphi * 0.2, 0.0001)
-      : bend(s, CUP0 + 0.4 * kfn + dphi, CUPK + 0.2 * kfn + dkap);   // 오목한 잔: 꽃잎이 솟았다가 끝만 살짝 눕는다(납작하게 눕지 않게)
+      : bend(s, cupA(kfn) + dphi, CUPK + 0.2 * kfn + dkap);   // 오목한 잔: 꽃잎이 솟았다가 끝만 살짝 눕는다(납작하게 눕지 않게)
     const rb = R0 + 0.075 * Math.pow(Math.sin(Math.PI * Math.min(1, s / 1.12)), 0.75), zb = 0.97 * s;   // 밑동은 어느 꽃잎이든 같은 둘레(R0)에서 — 늦게 피는 꽃잎도 밑동은 함께 넓어진다
     return [lerp(rb, R0 + ro, e), lerp(zb, zo, e), 1.25 * s * Math.pow(1 - e, 1.6)];
   }
