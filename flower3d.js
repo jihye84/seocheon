@@ -631,7 +631,34 @@ function buildFlower(P) {
     ? new THREE.MeshStandardMaterial({ color: petalBase.clone().multiplyScalar(0.5), roughness: 0.9 })   // 실 꽃술 꽃의 꽃 목: 꽃잎 밑동 빛이 그늘진 깊은 목구멍처럼
     : new THREE.MeshStandardMaterial({ map: cTex, bumpMap: bump, bumpScale: 2.5, roughness: 0.8, emissive: 0xffffff, emissiveMap: cTex, emissiveIntensity: 0.3 });
   const dome = new THREE.Mesh(domeGeo, domeMat); dome.castShadow = dome.receiveShadow = true; center.add(dome);
-  if (P.cType === 'dots' || P.cType === 'cushion' || P.cType === 'ring') {   // 보슬보슬한 낱알: 해바라기처럼 황금각으로 촘촘히, 빛깔은 꽃심 그림의 그 자리에서 따 온다
+  const CUSH = P.cType === 'cushion' && P.tuft && P.cush;   // 술 다발 + 방석 꽃심: 2D는 술 대신 방석(퐁퐁 달리아처럼 비늘로 포갠 자잘한 대롱꽃)을 그린다 — 3D도 똑같이
+  if (CUSH) {
+    const C = P.cush, rzC = z => (mix(C.sd, z) % 1000) / 1000 - .5;
+    const mixC = k => [C.core[0] + (((C.rim[0] - C.core[0]) % 360 + 540) % 360 - 180) * k, C.core[1] + (C.rim[1] - C.core[1]) * Math.sqrt(k), C.core[2] + (C.rim[2] - C.core[2]) * k];
+    const hc = c => new THREE.Color().setHSL(((c[0] % 360) + 360) % 360 / 360, clamp1(c[1] / 100), clamp1(c[2] / 100), THREE.SRGBColorSpace);
+    // 비늘 하나: 볼록한 작은 조가비(밑동은 그늘, 끝은 빛) — x가 꽃 바깥쪽
+    const sg = new THREE.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI / 2); sg.rotateX(Math.PI / 2); sg.rotateZ(Math.PI / 2);
+    { const p = sg.attributes.position; for (let v = 0; v < p.count; v++) p.setZ(v, Math.abs(p.getZ(v))); sg.rotateY(0); }
+    { const p = sg.attributes.position, cl = new Float32Array(p.count * 3); for (let v = 0; v < p.count; v++) { const u = (p.getX(v) + 1) / 2, k = 0.7 + 1.1 * Math.pow(u, 1.2); cl[v * 3] = cl[v * 3 + 1] = cl[v * 3 + 2] = k; } sg.setAttribute('color', new THREE.BufferAttribute(cl, 3)); }
+    sg.computeVertexNormals();
+    const N = 200, im = new THREE.InstancedMesh(sg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }), N);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E3 = new THREE.Euler(0, 0, 0, 'ZYX'), Sc = new THREE.Vector3(), Pp = new THREE.Vector3(), R = rd * 0.98;
+    for (let k = 0; k < N; k++) {
+      const t = Math.sqrt((k + .5) / N), r = R * t * .96, a = k * 2.39996 + rzC(k) * .15, cc = mixC(Math.min(1, Math.pow(t / .8, 1.6))), u = r / rd;
+      const z = hd * Math.pow(Math.max(0, 1 - u * u), 0.8);
+      let len, wid, tilt;
+      if (t > .74) { len = R * (.16 + .14 * (t - .74) / .26) * (.85 + .3 * (rzC(k + 900) + .5)); wid = len * .34; tilt = 0.12; }   // 바깥 대롱꽃잎: 바깥으로 누워 뻗는다
+      else { const sp0 = R * Math.sqrt(Math.PI / N); len = sp0 * (1.5 + 1.3 * t) * (.9 + .2 * (rzC(k + 900) + .5)); wid = len * (.95 - .25 * t); tilt = lerp(1.0, 0.35, t / .74); }   // 가운데일수록 작고 곧게
+      const aa = a + rzC(k + 300) * (t > .74 ? .4 : .25);
+      E3.set(0, -tilt, -aa); Q.setFromEuler(E3);
+      Pp.set(Math.cos(a) * r, -Math.sin(a) * r, z + len * 0.12);
+      M.compose(Pp, Q, Sc.set(len * 0.55, wid * 0.5, len * 0.22)); im.setMatrixAt(k, M);
+      im.setColorAt(k, hc(cc));
+    }
+    if (im.instanceColor) im.instanceColor.needsUpdate = true; im.castShadow = im.receiveShadow = true; center.add(im);
+    const bc = mixC(0.75); dome.material.dispose(); dome.material = new THREE.MeshStandardMaterial({ color: hc([bc[0], bc[1], Math.max(6, bc[2] - 4)]), roughness: 0.9 });
+  }
+  else if (P.cType === 'dots' || P.cType === 'cushion' || P.cType === 'ring') {   // 보슬보슬한 낱알: 해바라기처럼 황금각으로 촘촘히, 빛깔은 꽃심 그림의 그 자리에서 따 온다
     const cd = cc.getContext('2d').getImageData(0, 0, 512, 512).data;
     const r0 = 0, nG = Math.round(Math.max(120, Math.min(760, (rd / 0.0095) ** 2))), /* 꽃심 전체를 가루로 덮는다 — 빛깔 영역은 가루 빛깔로만 */ gs = rd * Math.sqrt((1 - r0 * r0) / nG) * 0.95;
     const gm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.85, emissive: 0xffffff, emissiveIntensity: 0.12 }), nG);
@@ -758,7 +785,7 @@ function buildFlower(P) {
   /* ---------- 2D에만 있던 꾸밈을 3D로: 술 다발 · 술 고리 · 이슬 ---------- */
   let tuftG = null, ringG = null;
   const wallC = new Map(), wallR = z => { const key = Math.round(z * 200); if (!wallC.has(key)) wallC.set(key, radiusAtA(Math.max(0, key / 200), 1)); return wallC.get(key); };   // 다 핀 꽃의 그 높이 안쪽 꽃잎 벽 반지름(가장 좁은 각도)
-  if (P.tuft && P.tuft.kind === 'brush') {   // 엉겅퀴처럼 꽃심에서 솔처럼 촘촘히 솟은 술: 가운데는 곧게, 바깥은 비스듬히, 끝에 꽃밥
+  if (P.tuft && P.tuft.kind === 'brush' && P.cType !== 'cushion') {   // (방석 꽃심이면 2D처럼 술 다발 없이)   // 엉겅퀴처럼 꽃심에서 솔처럼 촘촘히 솟은 술: 가운데는 곧게, 바깥은 비스듬히, 끝에 꽃밥
     const T = P.tuft, n = T.F.length, c0 = col(T.c[0]), c1 = col(T.c[1]);
     const fg = new THREE.CylinderGeometry(0.55, 1, 1, 5, 4, true); fg.translate(0, 0.5, 0); fg.rotateX(Math.PI / 2);   // 밑동에서 위(z)로 길이 1
     { const p = fg.attributes.position, cl = new Float32Array(p.count * 3); for (let v = 0; v < p.count; v++) { const u = p.getZ(v), c = c0.clone().lerp(c1, Math.pow(Math.max(0, u), 0.8)); cl[v * 3] = c.r; cl[v * 3 + 1] = c.g; cl[v * 3 + 2] = c.b; } fg.setAttribute('color', new THREE.BufferAttribute(cl, 3)); }
