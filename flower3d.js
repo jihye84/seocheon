@@ -667,7 +667,8 @@ function buildFlower(P) {
   }
   let lift = hd;
   let shapeBud = null, budG = null;
-  if (P.cType === 'bud') {   // 봉오리 속: 아직 안 벌어진 가운데 꽃봉오리 — 비늘 꽃잎이 아래에서 위로 겹겹이 감싼다
+  const PASS = !!(P.tuft && P.tuft.kind === 'ring');   // 술 고리 꽃(시계꽃): 2D처럼 가운데는 시계꽃 꽃심(아래 술 고리에서 만든다)
+  if (P.cType === 'bud' && !PASS) {   // 봉오리 속: 아직 안 벌어진 가운데 꽃봉오리 — 비늘 꽃잎이 아래에서 위로 겹겹이 감싼다
     const H = rd * 1.15, z0 = hd * 0.25;   // 작고 동그란 꼭지 봉오리   // 봉오리 높이: 낮고 봉긋하게(전의 절반)
     const budShape = zn => rd * 1.02 * Math.sqrt(Math.max(0, 1 - Math.pow(Math.max(0, (zn - 0.32) / 0.68), 2))) * 1;   // 계란꼴: 아래 3분의 1쯤이 가장 통통하고 위로 둥글게 오므라든다
     const cd = cc.getContext('2d').getImageData(0, 0, 512, 512).data;
@@ -784,7 +785,7 @@ function buildFlower(P) {
     // 다 핀 꽃잎 윗면 높이: 각도마다 모든 겹 꽃잎 몸매 가운데 가장 높은 곳, 술은 그 위에 살짝 떠서 눕는다
     const eB0 = eB; eB = 1;
     const pos = [], clr = [], idx = []; let base = 0;
-    const NSEG = 12, RAD = 0.0024, RS = 4;
+    const NSEG = 12, RAD = 0.0042, RS = 4, r0P = Math.max(P.cR * 0.9, (T.F[0] ? T.F[0][1] : 0.6) * 0.24);   // 2D와 같은 굵기 비율, 술은 2D처럼 꽃심 컵(r0P) 가장자리에서 돋는다
     // 술 끝은 그 각도 바깥 꽃잎 끝 안쪽까지만 — 꽃잎 밖 허공으로 삐져나가지 않게
     const rEdge = a => { const dphi = TILT * tiltW(a), dkap = 0.18 * kapW(a); return profile(Math.max(0.2, P.L[0].len - xs), 1, 0, dphi, dkap)[0]; };
     // 술은 가장 안쪽 겹 꽃잎의 윗면(안쪽 면)을 따라 밑동에서부터 눕는다 — 꽃잎 몸매에 법선 방향으로 살짝 띄워, 꽃잎 벽 밖(꽃받침 쪽)으로는 절대 나가지 않게
@@ -794,8 +795,9 @@ function buildFlower(P) {
       // 안쪽 꽃잎이 곧게 선 잔이면 반지름이 L에 끝내 못 미쳐 술이 꽃잎 끝 너머 허공으로 솟았다 — 안쪽 꽃잎 길이의 75%에서 멈춘다(이발)
       const sMax = Math.min(1.2, innermost.len * 0.75);
       let sL = 0.05; while (sL < sMax && profile(sL, 1, kfI, dphi, dkap)[0] < L) sL += 0.01;
+      let s0 = 0.015; while (s0 < sL - 0.05 && profile(s0, 1, kfI, dphi, dkap)[0] < r0P) s0 += 0.005;
       for (let z = 0; z <= NSEG; z++) {
-        const u = z / NSEG, sv = 0.015 + (sL - 0.015) * u;
+        const u = z / NSEG, sv = s0 + (sL - s0) * u;
         const [rv, zv] = profile(sv, 1, kfI, dphi, dkap), [r1, z1] = profile(sv + 0.01, 1, kfI, dphi, dkap), [r2, z2] = profile(Math.max(0, sv - 0.01), 1, kfI, dphi, dkap);
         let nr = -(z1 - z2), nz = r1 - r2; const nl = Math.hypot(nr, nz) || 1; nr /= nl; nz /= nl;
         const dd = maxOff + 0.012 + 0.008 * Math.sin(Math.PI * u), rr = rv + nr * dd, zz = zv + nz * dd;
@@ -808,10 +810,48 @@ function buildFlower(P) {
       }
       const ti = tg.index.array; for (let i = 0; i < ti.length; i++) idx.push(ti[i] + base); base += tp.count; tg.dispose();
     }
+    // 시계꽃 꽃심(2D drawPassion과 같은 차림): 술 밑동을 감싼 컵 · 연둣빛 기둥 · 기둥 끝에서 흐드러진 수술(샛노란 꽃밥) · 자줏빛 암술대 셋
+    const PC = new THREE.Group(), rzP = z => (mix((P.seed ^ 0x51ac) >>> 0, z) % 1000) / 1000 - .5;
+    const surf1 = (r, dp = 0, dk = 0) => { let pv = profile(0, 1, kfI, dp, dk); for (let q = 1; q <= 120; q++) { const pp = profile(q / 100, 1, kfI, dp, dk); if (pp[0] >= r) { const w = (r - pv[0]) / ((pp[0] - pv[0]) || 1); return lerp(pv[1], pp[1], clamp1(w)); } pv = pp; } return pv[1]; };
+    // 둘레마다 꽃잎이 조금씩 더 서 있으니(기울기·휨 흔들림) 가장 높은 꽃잎 위에 깐다 — 컵 사이로 꽃잎이 비죽 나오지 않게
+    const surfC = new Map(), surf = r => { const key = Math.round(r * 400); if (!surfC.has(key)) { let m = -1; for (let q = 0; q < 48; q++) { const a = q / 48 * TAU; m = Math.max(m, surf1(r, TILT * tiltW(a), 0.09 * kapW(a))); } surfC.set(key, m); } return surfC.get(key); };
+    { // 컵: 꽃잎 윗면을 따라 깔린 둥근 판 — 가운데 연두에서 술 밑동 빛깔로
+      const NR = 14, NA = 72, pos2 = [], cl2 = [], ix = [], g0 = new THREE.Color().setHSL(90 / 360, .4, .44, THREE.SRGBColorSpace), g1 = new THREE.Color().setHSL(96 / 360, .36, .34, THREE.SRGBColorSpace), c0 = cols[0];
+      for (let i = 0; i <= NR; i++) { const u = i / NR, r = r0P * 1.06 * u, z = surf(Math.max(r, 0.001)) + maxOff + 0.004 + 0.022 * (1 - Math.pow(u, 3)), c = u < .38 ? g0.clone().lerp(g1, u / .38) : g1.clone().lerp(c0, clamp1((u - .38) / .32));
+        for (let j = 0; j < NA; j++) { const a = j / NA * TAU, rr = r * (1 + (i === NR ? .04 * Math.sin(a * 7 + rzP(7) * 9) : 0)); pos2.push(Math.cos(a) * rr, -Math.sin(a) * rr, z); cl2.push(c.r, c.g, c.b); } }
+      for (let i = 0; i < NR; i++) for (let j = 0; j < NA; j++) { const a = i * NA + j, b = i * NA + (j + 1) % NA, c = a + NA, d = b + NA; ix.push(a, c, b, b, c, d); }
+      const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(pos2, 3)); cg.setAttribute('color', new THREE.Float32BufferAttribute(cl2, 3)); cg.setIndex(ix); cg.computeVertexNormals();
+      PC.add(new THREE.Mesh(cg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: THREE.DoubleSide })));
+    }
+    const zc = surf(0.001) + maxOff + 0.026, hC = r0P * 0.5;
+    const colM = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(92 / 360, .42, .5, THREE.SRGBColorSpace), roughness: 0.55 });
+    const colm = new THREE.Mesh(new THREE.CylinderGeometry(r0P * 0.09, r0P * 0.14, hC, 14), colM); colm.rotation.x = Math.PI / 2; colm.position.z = zc + hC / 2; PC.add(colm);
+    const ovM = new THREE.Mesh(new THREE.SphereGeometry(r0P * 0.15, 16, 12), new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(80 / 360, .55, .66, THREE.SRGBColorSpace), roughness: 0.45 })); ovM.scale.z = 0.8; ovM.position.z = zc + hC + r0P * 0.05; PC.add(ovM);
+    const zTop = zc + hC, NSt = 18 + ((rzP(5) + .5) * 14 | 0), a0 = rzP(1) * TAU;
+    const filM = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(70 / 360, .5, .74, THREE.SRGBColorSpace), roughness: 0.6 });
+    const antM = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(52 / 360, .95, .64, THREE.SRGBColorSpace), roughness: 0.45, emissive: new THREE.Color().setHSL(48 / 360, .9, .4, THREE.SRGBColorSpace), emissiveIntensity: 0.35 });
+    for (let k = 0; k < NSt; k++) {   // 수술: 기둥 끝에서 둘레로 휘어 내려와, 꽃실 끝 꽃밥이 컵 위에 떠 있다(2D처럼 개수·길이·휨이 제각각)
+      const a = a0 + k / NSt * TAU + rzP(10 + k) * .35, L = r0P * (.75 + .85 * Math.pow(rzP(20 + k) + .5, .8)), bb = rzP(50 + k) * .5, ea = a - bb * .35;
+      const ze = surf(L) + maxOff + 0.03 + 0.02 * (rzP(60 + k) + .5);
+      const P0 = new THREE.Vector3(0, 0, zTop - 0.01), P3 = new THREE.Vector3(Math.cos(ea) * L, -Math.sin(ea) * L, ze);
+      const P1 = new THREE.Vector3(Math.cos(a + bb) * L * .35, -Math.sin(a + bb) * L * .35, zTop + r0P * .25), P2 = new THREE.Vector3(Math.cos(a + bb * .5) * L * .8, -Math.sin(a + bb * .5) * L * .8, ze + r0P * .18);
+      const cv = new THREE.CubicBezierCurve3(P0, P1, P2, P3);
+      PC.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 16, RAD * 0.9, 5), filM));
+      const al = r0P * (.2 + .1 * (rzP(90 + k) + .5)), an = new THREE.Mesh(new THREE.CapsuleGeometry(al * .2, al * .38, 4, 8), antM);
+      an.position.copy(P3); an.rotation.z = -ea + rzP(30 + k) * .9; an.rotation.order = 'ZXY'; PC.add(an);   // 꽃실 끝에 가로로 걸린 꽃밥
+    }
+    const sh = (300 + rzP(3) * 60) / 360, styM = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(sh, .26, .46, THREE.SRGBColorSpace), roughness: 0.5 }), knM = new THREE.MeshStandardMaterial({ color: new THREE.Color().setHSL(sh, .32, .4, THREE.SRGBColorSpace), roughness: 0.4 });
+    for (let k = 0; k < 3; k++) {   // 암술대 셋: 기둥 위에서 비스듬히 솟아 끝에 동그란 암술머리
+      const a = a0 + TAU / 10 + k * TAU / 3 + rzP(40 + k) * .15, L = r0P * .62, zE = zTop + r0P * .45;
+      const cv = new THREE.QuadraticBezierCurve3(new THREE.Vector3(0, 0, zTop + r0P * .05), new THREE.Vector3(Math.cos(a) * L * .4, -Math.sin(a) * L * .4, zE + r0P * .05), new THREE.Vector3(Math.cos(a) * L, -Math.sin(a) * L, zE));
+      PC.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 12, RAD * 1.6, 6), styM));
+      const kn = new THREE.Mesh(new THREE.SphereGeometry(r0P * .085, 12, 8), knM); kn.position.copy(cv.getPoint(1)); PC.add(kn);
+    }
+    PC.traverse(o => { if (o.isMesh) o.castShadow = true; });
     eB = eB0;
     const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); rg.setAttribute('color', new THREE.Float32BufferAttribute(clr, 3)); rg.setIndex(idx); rg.computeVertexNormals();
     const rm = new THREE.Mesh(rg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 })); rm.castShadow = true;
-    ringG = new THREE.Group(); ringG.add(rm); group.add(ringG);
+    ringG = new THREE.Group(); ringG.add(rm, PC); group.add(ringG);
   }
   // 이슬: 바깥 꽃잎 위에 맺혔다가 끝으로 굴러가 똑 떨어진다(2D와 같은 차례). 다 핀 뒤에만
   {
