@@ -771,7 +771,8 @@ function gen(seed, hue, palO, force) {
     P.netEmboss = r4() < .45;   // 일부는 색 대신 입체로 돋은 핏줄
   }
   // 둥근 꽃잎의 잎맥(쥐손이풀꽃처럼): 밑동에서 부챗살로 퍼져 가장자리 앞에서 갈라지고, 맥 사이를 가는 그물맥이 잇는다 — 매끈한 판처럼 보이지 않게
-  if (P.shape === 'round' && !P.fused && !P.net) P.gv = { n: count <= 6 ? 13 : count <= 9 ? 11 : 9, sd: (seed ^ 0x9e3779b9) >>> 0 };
+  // 둥근꽃·부채꽃·오목꽃(넓적한 꽃잎): 부채꽃·오목꽃은 옅은 핏줄무늬 대신 잎맥으로
+  if ((P.shape === 'round' && !P.net || P.shape === 'spoon' || P.shape === 'notch') && !P.fused) { P.gv = { n: count <= 6 ? 13 : count <= 9 ? 11 : 9, sd: (seed ^ 0x9e3779b9) >>> 0 }; if (P.shape !== 'round') P.net = null; }
   // 자잘한 술: 시계꽃처럼 둥글게 퍼지는 술 고리, 엉겅퀴처럼 솔처럼 모인 술 다발 (따로 뽑는다)
   const r5 = mulberry32(seed ^ 0x3c6ef372);
   P.tuft = null;
@@ -891,7 +892,7 @@ function describe(P) {
   return {
     motto: mottoOf(P),
     name: P.fused ? `${P.gray ? '빛깔을 기다리는' : colorWord(P.tipHSL)} ${COUNT_KO[P.count]}갈래 ${P.fused.f > .7 ? '나팔꽃' : P.fused.f > .42 ? '종꽃' : '통꽃'}` : `${P.gray ? '빛깔을 기다리는' : colorWord(P.tipHSL)} ${COUNT_KO[P.count]}잎 ${SHAPE_NAME[P.shape]}`,
-    traits: `${P.fused ? `${P.count}갈래로 갈라진 통꽃` : `${SHAPE_KO[P.shape]} ${P.count}장 · ${P.layers}겹`} · ${CENTER_KO[P.cType]}${P.many && P.many.grad ? ' · 속빛 물듦' : ''}${P.breaker ? ' · 깃털무늬' : ''}${P.eye ? ' · 단심' : ''}${P.spots ? ' · 점박이' : ''}${P.net ? (P.netEmboss ? ' · 돋을 핏줄' : ' · 핏줄무늬') : ''}${P.gloss ? ' · 윤기' : ''}${P.fuzz ? ' · 솜털' : ''}${P.tuft ? (P.tuft.kind === 'ring' ? ' · 술 고리' : ' · 술 다발') : ''}`,
+    traits: `${P.fused ? `${P.count}갈래로 갈라진 통꽃` : `${SHAPE_KO[P.shape]} ${P.count}장 · ${P.layers}겹`} · ${CENTER_KO[P.cType]}${P.many && P.many.grad ? ' · 속빛 물듦' : ''}${P.breaker ? ' · 깃털무늬' : ''}${P.eye ? ' · 단심' : ''}${P.spots ? ' · 점박이' : ''}${P.net ? (P.netEmboss ? ' · 돋을 핏줄' : ' · 핏줄무늬') : ''}${P.gv ? ' · 잎맥' : ''}${P.gloss ? ' · 윤기' : ''}${P.fuzz ? ' · 솜털' : ''}${P.tuft ? (P.tuft.kind === 'ring' ? ' · 술 고리' : ' · 술 다발') : ''}`,
     colors: [P.L[0].tip, P.L[0].base, P.c1, P.c2]
   };
 }
